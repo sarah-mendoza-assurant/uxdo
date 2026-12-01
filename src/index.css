@@ -40,3 +40,7 @@ ul.tasks, ul.plain, ul.links { list-style: none; padding: 0; margin: 4px 0; }
 .product { padding: 8px 0; border-top: 1px solid var(--line); }
 .actions { margin-top: 16px; }
 @media (max-width: 560px) { main { padding: 12px; } .task { flex-wrap: wrap; } }
+.hint { font-size: .75rem; }
+.solution[open] .hint { display: none; }
+.ok { color: var(--ok); }
+.savebar { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }

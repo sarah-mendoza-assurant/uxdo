@@ -16,7 +16,7 @@ export default function FeaturePage() {
   const solQ = useDocs<Solution>(wid, 'solutions', owner ? [['featureId', fid ?? '']] : [['featureId', fid ?? ''], ['visibility', 'public']])
   const taskQ = useDocs<Task>(owner ? wid : undefined, 'tasks', [['featureId', fid ?? '']])
   const [title, setTitle] = useState('')
-  const [section, setSection] = useState('General')
+  const [brief, setBrief] = useState('')
   const f = featQ.item
 
   if (featQ.loading) return <p className="muted">Loading…</p>
@@ -31,8 +31,9 @@ export default function FeaturePage() {
   const looseTasks = taskQ.items.filter((t) => !t.solutionId)
   const add = async () => {
     if (!title.trim() || !wid || !fid) return
-    await createSolution(wid, fid, f.visibility, title.trim(), section.trim())
+    await createSolution(wid, fid, f.visibility, title.trim(), 'General', brief.trim())
     setTitle('')
+    setBrief('')
   }
 
   return (
@@ -66,18 +67,23 @@ export default function FeaturePage() {
 
       <h2>UX solutions</h2>
       {owner && (
-        <div className="row">
-          <input className="grow" value={title} placeholder="New solution title, then Enter" onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <input value={section} aria-label="Section" placeholder="Section" onChange={(e) => setSection(e.target.value)} />
-          <button onClick={add}>Add</button>
+        <div className="newsol">
+          <div className="row">
+            <input className="grow" value={title} aria-label="Solution title" placeholder="Solution title" onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && add()} />
+          </div>
+          <div className="row">
+            <input className="grow" value={brief} aria-label="Brief description" placeholder="Brief description (what problem it solves, in a line)" onChange={(e) => setBrief(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && add()} />
+            <button className="primary" onClick={add}>Add solution</button>
+          </div>
         </div>
       )}
       {solQ.loading && <p className="muted">Loading…</p>}
       {!solQ.loading && solQ.items.length === 0 && <p className="empty">{owner ? 'No solutions yet. Add the first one above; a title is enough.' : 'No public solutions yet.'}</p>}
       {sections.map((sec) => (
         <div key={sec}>
-          <h3>{sec}</h3>
+          {!(sections.length === 1 && sec === 'General') && <h3>{sec}</h3>}
           {solQ.items.filter((s) => (s.section || 'General') === sec).sort((a, b) => b.updatedAt - a.updatedAt)
             .map((s) => <SolutionRow key={s.id} wid={wid!} s={s} tasks={taskQ.items} readOnly={!owner} />)}
         </div>
