@@ -34,9 +34,9 @@ export default function BrowsePage({ kind }: { kind: 'feature' | 'solution' }) {
   return (
     <>
       <PageHeader title={kind === 'feature' ? 'All features' : 'UX solutions'} subtitle={loading ? undefined : `${hits.length} ${hits.length === 1 ? label.replace(/s$/, '') : label}`} />
-      <div className="quick">
+      <div className="quick" role="search">
         <Search aria-hidden />
-        <input className="input" type="search" value={q} placeholder={`Filter ${label}`} aria-label={`Filter ${label}`} onChange={(e) => set('q', e.target.value)} />
+        <input className="input" type="search" value={q} placeholder={kind === 'feature' ? 'Search features by name, problem statement or product' : 'Search solutions by title, problem, requirements, rationale, edge cases or link'} aria-label={`Search ${label}`} onChange={(e) => set('q', e.target.value)} />
       </div>
       <div className="row" style={{ margin: '16px 0' }}>
         <select className="select" style={{ width: 'auto' }} aria-label="Filter by product" value={product} onChange={(e) => set('product', e.target.value)}>
@@ -58,7 +58,7 @@ export default function BrowsePage({ kind }: { kind: 'feature' | 'solution' }) {
       {(featQ.error || solQ.error) && <p className="error" role="alert">{featQ.error || solQ.error}</p>}
       <div className="list">
         {loading ? <div className="list-empty">Loading…</div>
-          : hits.length === 0 ? <EmptyState title={ts.length || product || status ? `No ${label} match` : `No ${label} yet`} text={ts.length || product || status ? 'Try different words or clear the filters.' : kind === 'feature' ? 'Create a product, then add a feature to it.' : 'Open a feature and add a solution.'} />
+          : hits.length === 0 ? <EmptyState title={ts.length || product || status ? `No ${label} match` : `No ${label} yet`} text={ts.length || product || status ? 'Try different words or clear the filters. Every word you type must match.' : kind === 'feature' ? 'Create a product, then add a feature to it.' : 'Open a feature and add a solution.'} />
           : hits.map((h) => <HitRow key={h.id} wid={wid} h={h} ts={ts} />)}
       </div>
     </>
