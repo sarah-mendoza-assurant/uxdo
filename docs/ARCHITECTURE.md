@@ -39,7 +39,7 @@ Solution status values keep the brief's distinctions: `requirement`, `proposed`,
 ## 3. Security rules (outline)
 - Default deny.
 - `workspaces/{wid}/**`: read/write only if `request.auth.uid` is the workspace owner (later: in `memberIds`).
-- Exception: `products`, `features`, `solutions`, `references` are readable by anyone when `visibility == 'public'`. Writes stay owner-only. `tasks`, `notes`, `imports`, `revisions` are never public.
+- Exception: `features` and `solutions` are readable by anyone when `visibility == 'public'`. Writes stay owner-only. `products`, `tasks`, `notes`, `references`, `imports` are never public (a feature stores a copy of its product name so public pages can show it).
 - Validate on write: required fields, string length caps, allowed enum values, `ownerId == auth.uid`.
 - Tests with the Firebase emulator: signed-out visitors can read public items but not private ones or tasks, and cannot write; another signed-in user cannot write; switching an item back to private hides it.
 

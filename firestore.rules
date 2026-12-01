@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The workspace id is the owner's user id, so ownership = "your uid matches".
+    function isOwner(wid) {
+      return request.auth != null && request.auth.uid == wid;
+    }
+    function shortText(v) {
+      return v is string && v.size() <= 300;
+    }
+    function validVisibility() {
+      return request.resource.data.visibility in ['private', 'public'];
+    }
+
+    match /workspaces/{wid} {
+      allow read, write: if isOwner(wid);
+
+      // Private to the owner: dashboard to-dos, products, notes, everything else.
+      match /{collection}/{id} {
+        allow read, write: if isOwner(wid)
+          && collection in ['products', 'tasks', 'notes', 'references', 'imports'];
+      }
+
+      // Features and solutions: anyone can READ when marked public. Only the owner can write.
+      match /features/{id} {
+        allow read: if isOwner(wid) || resource.data.visibility == 'public';
+        allow create, update: if isOwner(wid) && validVisibility() && shortText(request.resource.data.name);
+        allow delete: if isOwner(wid);
+      }
+      match /solutions/{id} {
+        allow read: if isOwner(wid) || resource.data.visibility == 'public';
+        allow create, update: if isOwner(wid) && validVisibility() && shortText(request.resource.data.title);
+        allow delete: if isOwner(wid);
+      }
+    }
+  }
+}
