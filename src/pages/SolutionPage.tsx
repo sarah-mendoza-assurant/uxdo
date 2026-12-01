@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Plus, Trash2, X } from 'lucide-react'
+import { FolderInput, Plus, Trash2, X } from 'lucide-react'
 import { QuickAddTask, TaskRow } from '../components/TaskList'
-import { Breadcrumbs, Button, EmptyState, Field, IconButton, Menu, MenuItem, PageHeader, StatusBadge, useFeedback } from '../components/ui'
+import { Breadcrumbs, Button, EmptyState, Field, IconButton, Menu, MenuItem, MoveDialog, PageHeader, StatusBadge, useFeedback } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { deleteSolution, updateItem, useDocById, useDocs } from '../lib/data'
+import { deleteSolution, moveSolution, updateItem, useDocById, useDocs } from '../lib/data'
 import { todayStr } from '../lib/dates'
 import { STATUSES, type Feature, type Ref, type Solution, type SolutionStatus, type Task } from '../lib/types'
 import { solutionStatusLabel } from '../components/ui'
@@ -74,7 +74,9 @@ export default function SolutionPage() {
   const solQ = useDocById<Solution>(wid, 'solutions', sid)
   const featQ = useDocById<Feature>(wid, 'features', fid)
   const taskQ = useDocs<Task>(owner ? wid : undefined, 'tasks', [['solutionId', sid ?? '']])
+  const allFeatQ = useDocs<Feature>(owner ? wid : undefined, 'features')
   const s = solQ.item
+  const [moving, setMoving] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -109,6 +111,22 @@ export default function SolutionPage() {
     catch (e) { toast(`Not deleted: ${e instanceof Error ? e.message : 'unknown error'}`, 'error') }
   }
 
+  const moveGroups = (() => {
+    const by = new Map<string, { value: string; label: string }[]>()
+    for (const x of allFeatQ.items) {
+      if (x.id === s.featureId) continue
+      by.set(x.productName, [...(by.get(x.productName) ?? []), { value: x.id, label: x.name }])
+    }
+    return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([label, options]) => ({ label, options: options.sort((a, b) => a.label.localeCompare(b.label)) }))
+  })()
+  async function doMove(targetId: string) {
+    const target = allFeatQ.items.find((x) => x.id === targetId)!
+    await moveSolution(wid!, s!, target, taskQ.items.map((t) => t.id))
+    toast(`Moved to ${target.productName} › ${target.name}`)
+    setMoving(false)
+    nav(`/w/${wid}/feature/${target.id}/solution/${s!.id}`)
+  }
+
   const crumbs = owner
     ? [{ label: 'Products', to: '/products' }, ...(f ? [{ label: f.productName, to: `/products/${f.productId}` }, { label: f.name, to: `/w/${wid}/feature/${fid}` }] : []), { label: s.title }]
     : [...(f ? [{ label: f.productName }, { label: f.name, to: `/w/${wid}/feature/${fid}` }] : []), { label: s.title }]
@@ -119,7 +137,10 @@ export default function SolutionPage() {
       <PageHeader title={s.title} subtitle={!owner ? 'You are viewing this read-only.' : undefined}
         actions={<>
           <StatusBadge status={s.status} />
-          {owner && <Menu label="More solution actions">{(close) => <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete solution</MenuItem>}</Menu>}
+          {owner && <Menu label="More solution actions">{(close) => (<>
+            <MenuItem onClick={() => { close(); setMoving(true) }}><FolderInput aria-hidden />Move to another feature</MenuItem>
+            <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete solution</MenuItem>
+          </>)}</Menu>}
         </>} />
 
       <div className="stack">
@@ -161,6 +182,15 @@ export default function SolutionPage() {
         )}
       </div>
 
+      {moving && (
+        <MoveDialog title="Move solution" body={`Choose the feature to move “${s.title}” to. Its to-dos move with it.`} label="Move to feature"
+          confirmLabel="Move solution" groups={moveGroups} onClose={() => setMoving(false)} onConfirm={doMove}
+          warn={(id) => {
+            const t = allFeatQ.items.find((x) => x.id === id)
+            if (!t || t.visibility === s.visibility) return undefined
+            return t.visibility === 'public' ? 'That feature is public, so this solution will become readable by anyone with the link.' : 'That feature is private, so this solution will become private.'
+          }} />
+      )}
       {owner && (
         <div className="savebar row">
           <Button variant="primary" disabled={!dirty} loading={saving} onClick={save}>{saving ? 'Saving' : 'Save changes'}</Button>

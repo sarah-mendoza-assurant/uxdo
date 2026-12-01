@@ -100,3 +100,20 @@ export async function deleteSolution(wid: string, solutionId: string, taskIds: s
   batch.delete(doc(db!, 'workspaces', wid, 'solutions', solutionId))
   await batch.commit()
 }
+
+/**
+ * Move a solution under another feature (which may belong to a different product).
+ * The solution takes on the new feature's visibility; its to-dos follow it to the new feature.
+ */
+export async function moveSolution(wid: string, solution: Solution, target: Feature, taskIds: string[]) {
+  const batch = writeBatch(db!)
+  const now = Date.now()
+  batch.update(doc(db!, 'workspaces', wid, 'solutions', solution.id), { featureId: target.id, visibility: target.visibility, updatedAt: now })
+  for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { featureId: target.id, updatedAt: now })
+  await batch.commit()
+}
+
+/** Move a feature to another product. Its solutions and to-dos stay attached to the feature. */
+export function moveFeature(wid: string, feature: Feature, productId: string, productName: string) {
+  return updateDoc(doc(db!, 'workspaces', wid, 'features', feature.id), { productId, productName, updatedAt: Date.now() })
+}

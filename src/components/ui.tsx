@@ -230,3 +230,47 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     </FeedbackCtx.Provider>
   )
 }
+
+/* ---------- Move dialog ---------- */
+export interface MoveGroup { label: string; options: { value: string; label: string }[] }
+/** Pick a destination from a grouped list, then confirm. Closes with Esc or Cancel. */
+export function MoveDialog({ title, body, label, groups, confirmLabel, warn, onClose, onConfirm }: {
+  title: string; body: string; label: string; groups: MoveGroup[]; confirmLabel: string
+  warn?: (value: string) => string | undefined; onClose: () => void; onConfirm: (value: string) => Promise<void>
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => { ref.current?.showModal() }, [])
+  const empty = groups.every((g) => g.options.length === 0)
+  const note = value ? warn?.(value) : undefined
+  async function go() {
+    setBusy(true); setErr('')
+    try { await onConfirm(value) } catch (e) { setErr(e instanceof Error ? e.message : 'Could not move'); setBusy(false) }
+  }
+  return (
+    <dialog ref={ref} className="dialog" aria-labelledby="mv-title" onCancel={(e) => { e.preventDefault(); onClose() }}
+      onClick={(e) => e.target === ref.current && onClose()}>
+      <h2 id="mv-title">{title}</h2>
+      <p className="meta" style={{ margin: '8px 0 16px', fontSize: 14 }}>{empty ? 'There is nowhere else to move this yet. Create another one first.' : body}</p>
+      {!empty && (
+        <label className="field">
+          <span className="label">{label}</span>
+          <select className="select" autoFocus value={value} onChange={(e) => setValue(e.target.value)}>
+            <option value="" disabled>Choose…</option>
+            {groups.filter((g) => g.options.length).map((g) => (
+              <optgroup key={g.label} label={g.label}>{g.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
+            ))}
+          </select>
+        </label>
+      )}
+      {note && <p className="meta" style={{ marginTop: 12, color: 'var(--warn)', fontSize: 14 }}>{note}</p>}
+      {err && <p className="error" role="alert" style={{ marginTop: 8 }}>{err}</p>}
+      <div className="row end" style={{ marginTop: 24 }}>
+        <Button onClick={onClose}>Cancel</Button>
+        {!empty && <Button variant="primary" disabled={!value} loading={busy} onClick={go}>{confirmLabel}</Button>}
+      </div>
+    </dialog>
+  )
+}

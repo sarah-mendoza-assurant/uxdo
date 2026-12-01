@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Globe, Link2, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
+import { FolderInput, Globe, Link2, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import { QuickAddTask, TaskRow } from '../components/TaskList'
 import { createSolution, SolutionListRow } from '../components/SolutionRow'
-import { Breadcrumbs, Button, EmptyState, Field, Menu, MenuItem, PageHeader, SectionHeader, useFeedback } from '../components/ui'
+import { Breadcrumbs, Button, EmptyState, Field, Menu, MenuItem, MoveDialog, PageHeader, SectionHeader, useFeedback } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { deleteFeature, setFeatureVisibility, updateItem, useDocById, useDocs } from '../lib/data'
-import type { Feature, Solution, Task } from '../lib/types'
+import { deleteFeature, moveFeature, setFeatureVisibility, updateItem, useDocById, useDocs } from '../lib/data'
+import type { Feature, Product, Solution, Task } from '../lib/types'
 
 export default function FeaturePage() {
   const { wid, fid } = useParams()
@@ -18,6 +18,8 @@ export default function FeaturePage() {
   // Visitors may only query public solutions (the database rules require it).
   const solQ = useDocs<Solution>(wid, 'solutions', owner ? [['featureId', fid ?? '']] : [['featureId', fid ?? ''], ['visibility', 'public']])
   const taskQ = useDocs<Task>(owner ? wid : undefined, 'tasks', [['featureId', fid ?? '']])
+  const prodQ = useDocs<Product>(owner ? wid : undefined, 'products')
+  const [moving, setMoving] = useState(false)
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const [brief, setBrief] = useState('')
@@ -68,6 +70,12 @@ export default function FeaturePage() {
     catch (e) { toast(`Not saved: ${e instanceof Error ? e.message : 'unknown error'}`, 'error') }
     setSavingStmt(false)
   }
+  async function doMove(productId: string) {
+    const p = prodQ.items.find((x) => x.id === productId)!
+    await moveFeature(wid!, f!, p.id, p.name)
+    toast(`Moved to ${p.name}`)
+    setMoving(false)
+  }
   async function remove() {
     const n = solQ.items.length
     const ok = await confirm({
@@ -95,8 +103,16 @@ export default function FeaturePage() {
               <Link2 />{copied ? 'Copied' : 'Copy share link'}
             </Button>
           )}
-          <Menu label="More feature actions">{(close) => <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete feature</MenuItem>}</Menu>
+          <Menu label="More feature actions">{(close) => (<>
+            <MenuItem onClick={() => { close(); setMoving(true) }}><FolderInput aria-hidden />Move to another product</MenuItem>
+            <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete feature</MenuItem>
+          </>)}</Menu>
         </>} />
+      {moving && (
+        <MoveDialog title="Move feature" body={`Choose the product to move “${f.name}” to. Its solutions and to-dos move with it.`} label="Move to product"
+          confirmLabel="Move feature" onClose={() => setMoving(false)} onConfirm={doMove}
+          groups={[{ label: 'Products', options: prodQ.items.filter((p) => p.id !== f.productId).sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ value: p.id, label: p.name })) }]} />
+      )}
       {(solQ.error || taskQ.error) && <p className="error" role="alert">{solQ.error || taskQ.error}</p>}
 
       {(owner || f.summary) && (
