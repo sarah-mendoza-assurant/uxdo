@@ -1,16 +1,18 @@
 import { useState } from 'react'
+import { ChevronRight, Plus, X } from 'lucide-react'
 import { addItem, removeItem, updateItem } from '../lib/data'
 import { todayStr } from '../lib/dates'
 import { STATUSES, type Ref, type Solution, type SolutionStatus, type Task } from '../lib/types'
 import { QuickAddTask, TaskRow } from './TaskList'
+import { Button, Field, IconButton, StatusBadge } from './ui'
 
 type TextField = 'quickNote' | 'problem' | 'requirements' | 'solution' | 'rationale' | 'edgeCases'
 const FIELDS: [TextField, string][] = [
-  ['quickNote', 'Brief description / quick note'],
+  ['quickNote', 'Brief description'],
   ['problem', 'Problem / objective'],
   ['requirements', 'Requirements'],
   ['solution', 'UX solution'],
-  ['rationale', 'Design decisions & rationale'],
+  ['rationale', 'Design decisions and rationale'],
   ['edgeCases', 'Edge cases'],
 ]
 const KEYS = ['title', 'status', ...FIELDS.map(([k]) => k)] as const
@@ -24,45 +26,47 @@ const toDraft = (s: Solution): Draft => ({
 function Links({ wid, s, readOnly }: { wid: string; s: Solution; readOnly: boolean }) {
   const [url, setUrl] = useState('')
   const [type, setType] = useState<Ref['type']>('figma')
+  const [err, setErr] = useState('')
   const refs = s.refs ?? []
   function add() {
     const u = url.trim()
-    if (!/^https?:\/\//i.test(u)) return alert('Links must start with http:// or https://')
+    if (!/^https?:\/\//i.test(u)) return setErr('Links must start with http:// or https://')
+    setErr('')
     updateItem(wid, 'solutions', s.id, { refs: [...refs, { type, label: type, url: u }] })
     setUrl('')
   }
+  if (readOnly && refs.length === 0) return null
   return (
-    <div className="field">
-      <h4>Links</h4>
+    <div>
+      <h3 className="label-h">Links</h3>
       <ul className="links">
         {refs.map((r, i) => (
           <li key={i}>
-            <span className="chip">{r.type}</span>
+            <span className="tag">{r.type}</span>
             <a href={r.url} target="_blank" rel="noopener noreferrer">{r.url}</a>
-            {!readOnly && (
-              <button className="icon" aria-label="Remove link"
-                onClick={() => updateItem(wid, 'solutions', s.id, { refs: refs.filter((_, j) => j !== i) })}>✕</button>
-            )}
+            {!readOnly && <IconButton label="Remove link" onClick={() => updateItem(wid, 'solutions', s.id, { refs: refs.filter((_, j) => j !== i) })}><X /></IconButton>}
           </li>
         ))}
-        {refs.length === 0 && readOnly && <li className="muted">No links.</li>}
       </ul>
       {!readOnly && (
-        <div className="row">
-          <select value={type} onChange={(e) => setType(e.target.value as Ref['type'])}>
-            {['figma', 'ado', 'prototype', 'document', 'other'].map((t) => <option key={t}>{t}</option>)}
-          </select>
-          <input value={url} placeholder="Paste a link" onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <button onClick={add}>Add</button>
-        </div>
+        <>
+          <div className="row">
+            <select className="select" style={{ width: 130 }} aria-label="Link type" value={type} onChange={(e) => setType(e.target.value as Ref['type'])}>
+              {['figma', 'ado', 'prototype', 'document', 'other'].map((t) => <option key={t}>{t}</option>)}
+            </select>
+            <input className="input grow" aria-label="Link address" value={url} placeholder="https://" onChange={(e) => setUrl(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && add()} />
+            <Button onClick={add}><Plus /> Add link</Button>
+          </div>
+          {err && <p className="error">{err}</p>}
+        </>
       )}
     </div>
   )
 }
 
 export function SolutionRow({ wid, s, tasks, readOnly }: { wid: string; s: Solution; tasks: Task[]; readOnly: boolean }) {
-  const preview = (s.quickNote || s.problem || '').slice(0, 120)
+  const preview = s.quickNote || s.problem || ''
   const mine = tasks.filter((t) => t.solutionId === s.id)
   const saved = toDraft(s)
   const [draft, setDraft] = useState<Draft>(saved)
@@ -72,7 +76,7 @@ export function SolutionRow({ wid, s, tasks, readOnly }: { wid: string; s: Solut
   const set = (k: keyof Draft, v: string) => { setDraft({ ...draft, [k]: v }); setMsg(null) }
 
   async function save() {
-    if (!draft.title.trim()) return setMsg({ kind: 'err', text: 'Title cannot be empty.' })
+    if (!draft.title.trim()) return setMsg({ kind: 'err', text: 'Title is required.' })
     setSaving(true)
     try {
       await updateItem(wid, 'solutions', s.id, { ...draft, title: draft.title.trim() })
@@ -86,49 +90,47 @@ export function SolutionRow({ wid, s, tasks, readOnly }: { wid: string; s: Solut
   return (
     <details className="solution">
       <summary>
-        <span className="s-title">{s.title}</span>
-        <span className={`badge ${s.status}`}>{s.status}</span>
-        {!readOnly && <span className="muted hint">click to open and edit</span>}
-        {preview && <span className="preview">{preview}</span>}
+        <span className="grow">
+          <span className="title">{s.title}</span>
+          {preview && <span className="sub">{preview.length > 140 ? preview.slice(0, 140) + '…' : preview}</span>}
+        </span>
+        <StatusBadge status={s.status} />
+        <ChevronRight className="chev" aria-hidden />
       </summary>
       <div className="s-body">
         {readOnly ? (
-          FIELDS.map(([k, l]) => (s[k] ? <div className="field" key={k}><h4>{l}</h4><p className="pre">{s[k]}</p></div> : null))
+          FIELDS.map(([k, l]) => (s[k] ? <div className="field-read" key={k}><h4>{l}</h4><p className="pre">{s[k]}</p></div> : null))
         ) : (
           <>
-            <div className="row">
-              <label className="grow field"><h4>Title</h4>
-                <input className="grow" value={draft.title} onChange={(e) => set('title', e.target.value)} />
-              </label>
-              <label className="field"><h4>Status</h4>
-                <select value={draft.status} onChange={(e) => set('status', e.target.value as SolutionStatus)}>
-                  {STATUSES.map((x) => <option key={x}>{x}</option>)}
-                </select>
-              </label>
+            <div className="row" style={{ alignItems: 'flex-end' }}>
+              <div className="grow"><Field label="Title"><input className="input" value={draft.title} onChange={(e) => set('title', e.target.value)} /></Field></div>
+              <div style={{ width: 170 }}>
+                <Field label="Status">
+                  <select className="select" value={draft.status} onChange={(e) => set('status', e.target.value as SolutionStatus)}>
+                    {STATUSES.map((x) => <option key={x}>{x}</option>)}
+                  </select>
+                </Field>
+              </div>
             </div>
             {FIELDS.map(([k, l]) => (
-              <label className="field" key={k}><h4>{l}</h4>
-                <textarea rows={3} value={draft[k]} onChange={(e) => set(k, e.target.value)} />
-              </label>
+              <Field key={k} label={l} optional><textarea className="textarea" value={draft[k]} onChange={(e) => set(k, e.target.value)} /></Field>
             ))}
             <div className="row savebar">
-              <button className="primary" disabled={!dirty || saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
-              {dirty && !msg && <span className="muted">Unsaved changes</span>}
+              <Button variant="primary" disabled={!dirty} loading={saving} onClick={save}>{saving ? 'Saving' : 'Save changes'}</Button>
+              {dirty && !msg && <span className="meta">Unsaved changes</span>}
               {msg && <span className={msg.kind === 'ok' ? 'ok' : 'error'}>{msg.text}</span>}
             </div>
           </>
         )}
         <Links wid={wid} s={s} readOnly={readOnly} />
         {!readOnly && (
-          <div className="field">
-            <h4>To-dos for this solution</h4>
-            <ul className="tasks">{mine.map((t) => <TaskRow key={t.id} wid={wid} task={t} />)}</ul>
-            <QuickAddTask wid={wid} featureId={s.featureId} solutionId={s.id} date={todayStr()} />
-            <p className="actions">
-              <button className="danger" onClick={() => confirm(`Delete "${s.title}"? This cannot be undone.`) && removeItem(wid, 'solutions', s.id)}>
-                Delete solution
-              </button>
-            </p>
+          <div>
+            <h3 className="label-h">To-dos for this solution</h3>
+            {mine.length > 0 && <div className="list" style={{ margin: '8px 0' }}>{mine.map((t) => <TaskRow key={t.id} wid={wid} task={t} />)}</div>}
+            <div style={{ marginTop: 8 }}><QuickAddTask wid={wid} featureId={s.featureId} solutionId={s.id} date={todayStr()} /></div>
+            <div className="row end" style={{ marginTop: 24 }}>
+              <Button variant="danger" onClick={() => confirm(`Delete "${s.title}"? This cannot be undone.`) && removeItem(wid, 'solutions', s.id)}>Delete solution</Button>
+            </div>
           </div>
         )}
       </div>

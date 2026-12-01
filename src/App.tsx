@@ -1,55 +1,81 @@
-import { HashRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { House, Layers, LogOut } from 'lucide-react'
 import { AuthProvider, useAuth } from './lib/auth'
 import { configured } from './lib/firebase'
 import Dashboard from './pages/Dashboard'
 import FeaturePage from './pages/FeaturePage'
+import { ProductNew, ProductPage } from './pages/ProductPages'
 import Products from './pages/Products'
+import { Button } from './components/ui'
 
 function SignedOut() {
   const { signIn } = useAuth()
   return (
-    <section className="center">
+    <div className="center">
       <h1>UXDO</h1>
-      <p>A personal UX workspace for daily to-dos and documented design decisions.</p>
-      <button className="primary" onClick={() => signIn().catch((e) => alert(e.message))}>Sign in with Google</button>
-      <p className="muted">Shared features open from their own link, no sign-in needed.</p>
-    </section>
+      <p className="meta">A personal UX workspace for daily to-dos and documented design decisions.</p>
+      <Button variant="primary" onClick={() => signIn().catch((e) => alert(e.message))}>Sign in with Google</Button>
+      <p className="meta">Shared features open from their own link, no sign-in needed.</p>
+    </div>
   )
 }
 
 function Setup() {
   return (
-    <section>
-      <h1>Almost there: connect Firebase</h1>
-      <p>UXDO needs your Firebase project details. Copy <code>.env.example</code> to <code>.env.local</code>, fill in the four values, and restart. Steps are in the README.</p>
-    </section>
+    <main>
+      <h1>Connect Firebase</h1>
+      <p style={{ marginTop: 8 }}>UXDO needs your Firebase project details. Copy <code>.env.example</code> to <code>.env.local</code>, fill in the four values, and restart. Steps are in the README.</p>
+    </main>
   )
 }
 
 function Shell() {
   const { user, loading, signIn, logOut } = useAuth()
+  const { pathname } = useLocation()
+  const inProducts = pathname.startsWith('/products') || pathname.startsWith('/w/')
   const guard = (el: React.ReactElement) => (loading ? <p className="muted">Loading…</p> : user ? el : <SignedOut />)
+  const routes = (
+    <main>
+      <Routes>
+        <Route path="/" element={guard(<Dashboard />)} />
+        <Route path="/products" element={guard(<Products />)} />
+        <Route path="/products/new" element={guard(<ProductNew />)} />
+        <Route path="/products/:pid" element={guard(<ProductPage />)} />
+        <Route path="/w/:wid/feature/:fid" element={<FeaturePage />} />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </main>
+  )
+  if (!user) {
+    return (
+      <>
+        <div className="topbar">
+          <Link to="/" className="wordmark" style={{ padding: 0 }}>UXDO</Link>
+          {!loading && <Button onClick={() => signIn().catch((e) => alert(e.message))}>Sign in</Button>}
+        </div>
+        {routes}
+      </>
+    )
+  }
   return (
-    <>
-      <header>
-        <Link to="/" className="brand">UXDO</Link>
-        {user && <nav><Link to="/">Dashboard</Link><Link to="/products">Products</Link></nav>}
-        <span className="grow" />
-        {user ? <button onClick={logOut}>Sign out</button> : !loading && <button onClick={() => signIn().catch((e) => alert(e.message))}>Sign in</button>}
-      </header>
-      <main>
-        <Routes>
-          <Route path="/" element={guard(<Dashboard />)} />
-          <Route path="/products" element={guard(<Products />)} />
-          <Route path="/w/:wid/feature/:fid" element={<FeaturePage />} />
-          <Route path="*" element={<Navigate to="/" />} />
-        </Routes>
-      </main>
-    </>
+    <div className="app">
+      <aside className="sidebar">
+        <Link to="/" className="wordmark">UXDO</Link>
+        <nav className="nav" aria-label="Main">
+          <NavLink to="/" end><House aria-hidden />Dashboard</NavLink>
+          <NavLink to="/products" aria-current={inProducts ? 'page' : undefined}><Layers aria-hidden />Products</NavLink>
+        </nav>
+        <div className="sidebar-foot">
+          <div className="who" title={user.email ?? ''}>{user.email}</div>
+          <button onClick={logOut}><LogOut aria-hidden />Sign out</button>
+        </div>
+      </aside>
+      <div className="content">{routes}</div>
+    </div>
   )
 }
 
 export default function App() {
-  if (!configured) return <main><Setup /></main>
+  if (!configured) return <Setup />
   return <AuthProvider><HashRouter><Shell /></HashRouter></AuthProvider>
 }
