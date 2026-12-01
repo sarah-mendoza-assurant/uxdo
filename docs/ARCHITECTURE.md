@@ -1,0 +1,74 @@
+# UXDO architecture proposal (draft for approval)
+
+Based on the UXDO build brief and the HW Agent Portal 3.0 solution inventory (42 entries, 12 sections).
+
+## 1. App shape
+Single-page React + TypeScript app (Vite). Screens:
+- **Dashboard**: day-by-day to-dos at top (Today default, day navigation, Overdue section), then recently worked items and Quick Capture.
+- **Product → Feature**: feature list with search/status filters; feature page with solutions grouped by section, expandable rows, linked tasks, links.
+- **Solution**: title + quick note first; structured fields revealed progressively; autosave.
+- **Search** (global), **Import**, **Export**, **Settings**.
+
+Routing: hash routing (`/#/...`) so GitHub Pages never 404s on refresh.
+
+## 2. Firestore structure
+Everything lives under a workspace so multiple designers can be added later.
+
+```
+users/{uid}                          profile, defaultWorkspaceId
+workspaces/{wid}                     name, ownerId, memberIds[], createdAt
+  products/{id}                      name, description, ownerId, createdAt, updatedAt
+  features/{id}                      productId, name, status, summary, priority?, section order, links
+  solutions/{id}                     featureId, productId, section, title, problem, requirements,
+                                     solution, rationale, edgeCases, status, effort?, impact?,
+                                     tags[], provenance, lastVerified?, createdAt, updatedAt
+    revisions/{id}                   snapshot of changed fields, at, by
+  tasks/{id}                         title, date (YYYY-MM-DD), done, priority?,
+                                     productId?, featureId?, solutionId?
+  notes/{id}                         sourceText, context, decisionStatus, featureId?, solutionId?, sourceRef
+  references/{id}                    type (figma|ado|prototype|document|other), label, url, linkedType, linkedId
+  imports/{id}                       filename, kind, status, createdAt (for duplicate detection)
+shares/{token}                       read-only published snapshot: ownerId, scope, data, revoked
+```
+
+Why flat collections with IDs: a task is one record shown on the dashboard and inside its solution (same record, so completion and rescheduling stay in sync). Search and "recently updated" are simple queries.
+
+Solution status values keep the brief's distinctions: `requirement`, `proposed`, `confirmed`, `shipped`, `pending`, `needs-review`. Provenance values: `chatgpt`, `claude`, `figma-verified`, `user-confirmed`.
+
+**Sharing design (Phase C):** sharing publishes a *snapshot copy* into `shares/{token}` with an unguessable token. The private data is never made public; revoking deletes or flags the snapshot. This avoids accidentally exposing confidential notes.
+
+## 3. Security rules (outline)
+- Default deny.
+- `workspaces/{wid}/**`: read/write only if `request.auth.uid` is the workspace owner (later: in `memberIds`).
+- Validate on write: required fields, string length caps, allowed enum values, `ownerId == auth.uid`.
+- `shares/{token}`: public read only when `revoked == false`; only the owner can create/update/delete. Never listable.
+- Tests with the Firebase emulator: signed-out blocked, other user blocked, share revoke works.
+
+## 4. Authentication
+Firebase Auth with **Google sign-in** (simplest; no passwords to manage), email/password as optional second method. First sign-in creates the user doc and a private workspace. Corporate SSO is not assumed. The Firebase web config values are not secrets; they are supplied via GitHub Actions variables, not hard-coded. No service account keys anywhere.
+
+## 5. Deployment
+- GitHub Actions on push to `main`: install, test, build, publish to GitHub Pages.
+- Vite `base` set to `/uxdo/`.
+- Firebase project: add the `<user>.github.io` domain to Auth authorized domains.
+- Note: GitHub Pages from a **private** repo needs a paid GitHub plan. Pages sites are public even if the code is private; the data is still protected by sign-in and rules.
+
+## 6. Home Warranty seed data
+Seed JSON is built from the PDF inventory plus prior Claude work, then imported through the app's JSON import. Because it contains employer-specific details (including a support phone number and internal process names), it is **kept out of the repo** (gitignored folder) unless approved. The app template stays generic.
+
+## 7. Conflicts and gaps found in the briefs
+1. **Hosting:** the brief names GitHub Pages in the request but allows Firebase Hosting in the PDF. Proposal: GitHub Pages as requested.
+2. **Public site vs. employer content:** a public Pages site and (possibly) public repo mean no seed data in the repo.
+3. **Prior Claude work is not accessible to me.** I can't see earlier Claude conversations. Only the PDF inventory and files in your folders are available. I need the earlier material pasted or placed in a folder (see questions).
+4. **Inventory is ChatGPT-derived and unverified:** statuses like "Designed" are not confirmed shipped; known open items (Canceled vs Inactive label, order step numbering, passkey pending, add-on limits, invoice availability, registration eligibility) go in as `needs-review`.
+5. **Playbook checklist:** the playbook URL must be verified before its steps are used. Deferred to Phase C.
+6. **.xls import** is deferred; only .xlsx and .docx are planned, tested before claimed.
+7. **Rich text** adds complexity; proposal: Markdown-style text with a simple editor in MVP.
+
+## 8. Decisions needing your approval
+1. Google sign-in as the main sign-in method?
+2. Snapshot-copy approach for sharing?
+3. Seed data kept out of the repo?
+4. Repo visibility (public or private) and willingness to use GitHub Pages with it?
+5. OK to start Phase A once Node.js is installed?
+6. Where is the earlier Claude HW solutioning, so I can merge it?
