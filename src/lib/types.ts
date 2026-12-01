@@ -57,6 +57,7 @@ export interface Solution {
   edgeCases: string
   status: SolutionStatus
   refs: Ref[]
+  relatedIds?: string[] // other solutions this one is linked to
   createdAt: number
   updatedAt: number
 }
@@ -71,6 +72,24 @@ export interface Task {
   status?: TaskStatus // optional: older tasks have none and count as 'todo'
   featureId: string
   solutionId: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type NoteTag =
+  | 'design-update' | 'design-decision' | 'edge-case' | 'ux-copy' | 'requirements'
+  | 'feedback' | 'dev-review' | 'handoff' | 'future' | 'general'
+
+/** One entry in a solution's timeline. Private to the owner (never shown to visitors). */
+export interface Note {
+  id: string
+  solutionId: string
+  featureId: string
+  tag: NoteTag
+  title: string
+  body: string
+  date: string // YYYY-MM-DD, the day it happened (can be back-dated)
+  link: { label: string; url: string } | null
   createdAt: number
   updatedAt: number
 }

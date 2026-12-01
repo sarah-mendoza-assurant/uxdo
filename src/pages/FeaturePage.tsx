@@ -80,7 +80,7 @@ export default function FeaturePage() {
     const n = solQ.items.length
     const ok = await confirm({
       title: 'Delete this feature?',
-      body: `“${f!.name}” and its ${n} UX solution${n === 1 ? '' : 's'} will be permanently deleted. To-dos for this feature are kept but will no longer be linked to it. This cannot be undone.`,
+      body: `“${f!.name}” and its ${n} UX solution${n === 1 ? '' : 's'} will be permanently deleted, along with their notes. To-dos for this feature are kept but will no longer be linked to it. This cannot be undone.`,
       confirmLabel: 'Delete feature', destructive: true,
     })
     if (!ok) return

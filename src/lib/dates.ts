@@ -18,3 +18,9 @@ export function prettyDay(date: string): string {
     day: 'numeric',
   })
 }
+
+/** "Dec 1, 2026" from a YYYY-MM-DD string. */
+export function shortDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}

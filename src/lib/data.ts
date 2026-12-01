@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  addDoc, collection, deleteDoc, doc, onSnapshot, query, updateDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, updateDoc, where, writeBatch,
   type DocumentData, type QueryConstraint,
 } from 'firebase/firestore'
 import { db } from './firebase'
@@ -87,15 +87,17 @@ export async function setFeatureVisibility(wid: string, feature: Feature, v: Vis
 /** Delete a feature and everything under it (solutions; to-dos are unlinked, not deleted). */
 export async function deleteFeature(wid: string, featureId: string, solutions: Solution[], taskIds: string[]) {
   const batch = writeBatch(db!)
+  for (const id of await noteIdsBy(wid, 'featureId', featureId)) batch.delete(doc(db!, 'workspaces', wid, 'notes', id))
   for (const s of solutions) batch.delete(doc(db!, 'workspaces', wid, 'solutions', s.id))
   for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { featureId: '', solutionId: '' })
   batch.delete(doc(db!, 'workspaces', wid, 'features', featureId))
   await batch.commit()
 }
 
-/** Delete a solution. Its to-dos are kept (still on the feature) but unlinked from the solution. */
+/** Delete a solution and its notes. Its to-dos are kept (still on the feature) but unlinked from the solution. */
 export async function deleteSolution(wid: string, solutionId: string, taskIds: string[]) {
   const batch = writeBatch(db!)
+  for (const id of await noteIdsBy(wid, 'solutionId', solutionId)) batch.delete(doc(db!, 'workspaces', wid, 'notes', id))
   for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { solutionId: '' })
   batch.delete(doc(db!, 'workspaces', wid, 'solutions', solutionId))
   await batch.commit()
@@ -110,10 +112,17 @@ export async function moveSolution(wid: string, solution: Solution, target: Feat
   const now = Date.now()
   batch.update(doc(db!, 'workspaces', wid, 'solutions', solution.id), { featureId: target.id, visibility: target.visibility, updatedAt: now })
   for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { featureId: target.id, updatedAt: now })
+  for (const id of await noteIdsBy(wid, 'solutionId', solution.id)) batch.update(doc(db!, 'workspaces', wid, 'notes', id), { featureId: target.id })
   await batch.commit()
 }
 
 /** Move a feature to another product. Its solutions and to-dos stay attached to the feature. */
 export function moveFeature(wid: string, feature: Feature, productId: string, productName: string) {
   return updateDoc(doc(db!, 'workspaces', wid, 'features', feature.id), { productId, productName, updatedAt: Date.now() })
+}
+
+/** Ids of the notes attached to a solution (field "solutionId") or to a whole feature (field "featureId"). */
+async function noteIdsBy(wid: string, field: 'solutionId' | 'featureId', value: string): Promise<string[]> {
+  const snap = await getDocs(query(col(wid, 'notes'), where(field, '==', value)))
+  return snap.docs.map((d) => d.id)
 }
