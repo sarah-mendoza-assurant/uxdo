@@ -65,10 +65,16 @@ Seed JSON is built from the PDF inventory plus prior Claude work, then imported 
 6. **.xls import** is deferred; only .xlsx and .docx are planned, tested before claimed.
 7. **Rich text** adds complexity; proposal: Markdown-style text with a simple editor in MVP.
 
-## 8. Decisions needing your approval
-1. Google sign-in as the main sign-in method?
-2. Snapshot-copy approach for sharing?
-3. Seed data kept out of the repo?
-4. Repo visibility (public or private) and willingness to use GitHub Pages with it?
-5. OK to start Phase A once Node.js is installed?
-6. Where is the earlier Claude HW solutioning, so I can merge it?
+## 8. Decisions (updated)
+Approved by the owner:
+1. **Sign-in:** Google sign-in, owner only for now; more designers can be added later.
+2. **Visitors:** anyone can open the site, but they only see read-only content you have explicitly shared (snapshot links, Phase C). Your private workspace needs sign-in. Nothing is public by default.
+3. **Sharing:** publish a snapshot copy (`shares/{token}`), revocable.
+4. **Seed data:** kept out of the repo (gitignored `seed-private/`).
+5. **Repo:** public. Never commit employer-confidential content.
+6. **Hosting:** GitHub Pages.
+7. **Phase A:** approved to start once Node.js is installed.
+
+Still needed from the owner:
+- Node.js installed on this Mac.
+- Earlier Claude Home Warranty material (paste or folder) for the Phase B seed merge.
