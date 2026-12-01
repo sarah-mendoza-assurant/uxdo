@@ -5,3 +5,4 @@ dist/
 .env.*
 seed-private/
 *.local
+!.env.example
