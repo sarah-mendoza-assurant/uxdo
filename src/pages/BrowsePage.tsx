@@ -38,18 +38,18 @@ export default function BrowsePage({ kind }: { kind: 'feature' | 'solution' }) {
         <Search aria-hidden />
         <input className="input" type="search" value={q} placeholder={kind === 'feature' ? 'Search features by name, problem statement or product' : 'Search solutions by title, problem, requirements, rationale, edge cases or link'} aria-label={`Search ${label}`} onChange={(e) => set('q', e.target.value)} />
       </div>
-      <div className="row" style={{ margin: '16px 0' }}>
-        <select className="select" style={{ width: 'auto' }} aria-label="Filter by product" value={product} onChange={(e) => set('product', e.target.value)}>
+      <div className="filters">
+        <select className="select" aria-label="Filter by product" value={product} onChange={(e) => set('product', e.target.value)}>
           <option value="">All products</option>
           {prodQ.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         {kind === 'solution' && (
-          <select className="select" style={{ width: 'auto' }} aria-label="Filter by status" value={status} onChange={(e) => set('status', e.target.value)}>
+          <select className="select" aria-label="Filter by status" value={status} onChange={(e) => set('status', e.target.value)}>
             <option value="">Any status</option>
             {STATUSES.map((s) => <option key={s} value={s}>{solutionStatusLabel(s)}</option>)}
           </select>
         )}
-        <select className="select" style={{ width: 'auto' }} aria-label="Sort" value={sort} onChange={(e) => set('sort', e.target.value)}>
+        <select className="select" aria-label="Sort" value={sort} onChange={(e) => set('sort', e.target.value)}>
           <option value="recent">Recently updated</option>
           <option value="name">Name A to Z</option>
           {ts.length > 0 && <option value="match">Best match</option>}
