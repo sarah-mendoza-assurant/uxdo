@@ -28,21 +28,20 @@ workspaces/{wid}                     name, ownerId, memberIds[], createdAt
   notes/{id}                         sourceText, context, decisionStatus, featureId?, solutionId?, sourceRef
   references/{id}                    type (figma|ado|prototype|document|other), label, url, linkedType, linkedId
   imports/{id}                       filename, kind, status, createdAt (for duplicate detection)
-shares/{token}                       read-only published snapshot: ownerId, scope, data, revoked
 ```
 
 Why flat collections with IDs: a task is one record shown on the dashboard and inside its solution (same record, so completion and rescheduling stay in sync). Search and "recently updated" are simple queries.
 
 Solution status values keep the brief's distinctions: `requirement`, `proposed`, `confirmed`, `shipped`, `pending`, `needs-review`. Provenance values: `chatgpt`, `claude`, `figma-verified`, `user-confirmed`.
 
-**Sharing design (Phase C):** sharing publishes a *snapshot copy* into `shares/{token}` with an unguessable token. The private data is never made public; revoking deletes or flags the snapshot. This avoids accidentally exposing confidential notes.
+**Sharing design (revised):** each feature has `visibility: "private" | "public"` (default `private`). Solutions inherit their feature's visibility (stored on the solution too, so rules and queries stay simple). Tasks, notes, imports and the dashboard are always owner-only. Anyone can browse public features and solutions read-only; only the signed-in owner can edit. This replaces the snapshot-copy idea.
 
 ## 3. Security rules (outline)
 - Default deny.
 - `workspaces/{wid}/**`: read/write only if `request.auth.uid` is the workspace owner (later: in `memberIds`).
+- Exception: `products`, `features`, `solutions`, `references` are readable by anyone when `visibility == 'public'`. Writes stay owner-only. `tasks`, `notes`, `imports`, `revisions` are never public.
 - Validate on write: required fields, string length caps, allowed enum values, `ownerId == auth.uid`.
-- `shares/{token}`: public read only when `revoked == false`; only the owner can create/update/delete. Never listable.
-- Tests with the Firebase emulator: signed-out blocked, other user blocked, share revoke works.
+- Tests with the Firebase emulator: signed-out visitors can read public items but not private ones or tasks, and cannot write; another signed-in user cannot write; switching an item back to private hides it.
 
 ## 4. Authentication
 Firebase Auth with **Google sign-in** (simplest; no passwords to manage), email/password as optional second method. First sign-in creates the user doc and a private workspace. Corporate SSO is not assumed. The Firebase web config values are not secrets; they are supplied via GitHub Actions variables, not hard-coded. No service account keys anywhere.
@@ -68,8 +67,8 @@ Seed JSON is built from the PDF inventory plus prior Claude work, then imported 
 ## 8. Decisions (updated)
 Approved by the owner:
 1. **Sign-in:** Google sign-in, owner only for now; more designers can be added later.
-2. **Visitors:** anyone can open the site, but they only see read-only content you have explicitly shared (snapshot links, Phase C). Your private workspace needs sign-in. Nothing is public by default.
-3. **Sharing:** publish a snapshot copy (`shares/{token}`), revocable.
+2. **Visitors:** anyone can browse features and solutions you mark Public, read-only. The dashboard and to-dos are only visible to you after sign-in.
+3. **Sharing:** per-feature Public/Private switch (default Private); solutions inherit it. Flagged risk: public data is readable by anyone, so only mark a feature Public after checking it contains nothing employer-confidential.
 4. **Seed data:** kept out of the repo (gitignored `seed-private/`).
 5. **Repo:** public. Never commit employer-confidential content.
 6. **Hosting:** GitHub Pages.
