@@ -74,6 +74,8 @@ Approved by the owner:
 6. **Hosting:** GitHub Pages.
 7. **Phase A:** approved to start once Node.js is installed.
 
+8. **Demo mode:** a "Try the demo" button signs visitors in anonymously (Firebase Anonymous Auth). Each gets a private sandbox workspace, isolated from the owner and from other testers. Demo accounts cannot make anything public (enforced in the rules). No shared password exists.
+
 Still needed from the owner:
 - Node.js installed on this Mac.
 - Earlier Claude Home Warranty material (paste or folder) for the Phase B seed merge.

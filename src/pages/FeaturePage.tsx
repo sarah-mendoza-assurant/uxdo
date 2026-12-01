@@ -11,7 +11,7 @@ import type { Feature, Solution, Task } from '../lib/types'
 export default function FeaturePage() {
   const { wid, fid } = useParams()
   const nav = useNavigate()
-  const { user } = useAuth()
+  const { user, isDemo } = useAuth()
   const { toast, confirm } = useFeedback()
   const owner = Boolean(user && user.uid === wid)
   const featQ = useDocById<Feature>(wid, 'features', fid)
@@ -87,7 +87,7 @@ export default function FeaturePage() {
         : [{ label: f.productName }, { label: f.name }]} />
       <PageHeader title={f.name} subtitle={!owner ? 'You are viewing this read-only.' : undefined}
         actions={owner && <>
-          <Button onClick={toggleVisibility} aria-label={`Visibility: ${f.visibility}. Change`}>
+          <Button onClick={toggleVisibility} disabled={isDemo} title={isDemo ? 'Demo accounts cannot make features public' : undefined} aria-label={`Visibility: ${f.visibility}. ${isDemo ? 'Not available in demo mode' : 'Change'}`}>
             {f.visibility === 'public' ? <Globe /> : <Lock />}{f.visibility === 'public' ? 'Public' : 'Private'}
           </Button>
           {f.visibility === 'public' && (

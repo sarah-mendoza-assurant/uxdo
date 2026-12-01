@@ -11,12 +11,14 @@ import Products from './pages/Products'
 import { Button, FeedbackProvider, IconButton } from './components/ui'
 
 function SignedOut() {
-  const { signIn } = useAuth()
+  const { signIn, signInDemo } = useAuth()
   return (
     <div className="center">
       <h1>UXDO</h1>
       <p className="meta">A personal UX workspace for daily to-dos and documented design decisions.</p>
       <Button variant="primary" onClick={() => signIn().catch((e) => alert(e.message))}>Sign in with Google</Button>
+      <Button onClick={() => signInDemo().catch((e) => alert(`Demo mode is not available: ${e.message}`))}>Try the demo, no sign-in</Button>
+      <p className="meta" style={{ maxWidth: 420 }}>The demo gives you a private test workspace. Nothing you add is shared, and it may be cleared at any time.</p>
       <p className="meta">Shared features open from their own link, no sign-in needed.</p>
     </div>
   )
@@ -32,7 +34,7 @@ function Setup() {
 }
 
 function Shell() {
-  const { user, loading, signIn, logOut } = useAuth()
+  const { user, loading, signIn, logOut, isDemo } = useAuth()
   const { pathname } = useLocation()
   const [navOpen, setNavOpen] = useState(false)
   useEffect(() => setNavOpen(false), [pathname])
@@ -73,8 +75,8 @@ function Shell() {
           <NavLink to="/products" aria-current={inProducts ? 'page' : undefined}><Package aria-hidden />Products</NavLink>
         </nav>
         <div className="sidebar-foot">
-          <div className="who" title={user.email ?? ''}>{user.email}</div>
-          <button onClick={logOut}><LogOut aria-hidden />Sign out</button>
+          <div className="who" title={user.email ?? ''}>{isDemo ? 'Demo account' : user.email}</div>
+          <button onClick={logOut}><LogOut aria-hidden />{isDemo ? 'Exit demo' : 'Sign out'}</button>
         </div>
       </aside>
       <div className="content">
@@ -82,6 +84,7 @@ function Shell() {
           <IconButton label="Open navigation menu" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen(true)}><MenuIcon /></IconButton>
           <Link to="/" className="wordmark">UXDO</Link>
         </div>
+        {isDemo && <div className="demo-bar" role="note">Demo mode: this is a private test workspace. What you add stays in this browser, can’t be made public, and may be cleared.</div>}
         {routes}
       </div>
     </div>

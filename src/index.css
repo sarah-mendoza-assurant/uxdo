@@ -180,3 +180,4 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--s8) var(--s10); }
   .scrim.show { display: block; position: fixed; inset: 0; background: rgb(32 38 50 / .4); z-index: 30; }
 }
 .savebar { position: sticky; bottom: 0; background: var(--page); padding: var(--s3) 0; border-top: 1px solid var(--border); margin-top: var(--s6); z-index: 5; }
+.demo-bar { background: var(--warn-bg); color: var(--warn); padding: var(--s2) var(--s6); font-size: 13px; line-height: 20px; border-bottom: 1px solid var(--border); }

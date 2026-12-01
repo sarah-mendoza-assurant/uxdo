@@ -9,8 +9,13 @@ service cloud.firestore {
     function shortText(v) {
       return v is string && v.size() <= 300;
     }
+    // Demo (anonymous) accounts get a private sandbox but can never publish anything.
+    function isAnon() {
+      return request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
     function validVisibility() {
-      return request.resource.data.visibility in ['private', 'public'];
+      return request.resource.data.visibility in ['private', 'public']
+        && (request.resource.data.visibility == 'private' || !isAnon());
     }
 
     match /workspaces/{wid} {

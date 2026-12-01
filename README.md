@@ -26,6 +26,7 @@ Timelines/Gantt, live ADO sync, OpenAI/AI API, team collaboration, automatic cas
 1. Install Node.js (nodejs.org, LTS), then run `npm install` in this folder.
 2. Create a Firebase project (console.firebase.google.com):
    - Build > Authentication > Get started > turn on **Google**.
+   - Same screen: also enable **Anonymous** (powers the "Try the demo" button).
    - Build > Firestore Database > Create database (production mode).
    - Project settings > Your apps > add a **Web app**; copy the four config values.
    - Firestore > Rules: paste the contents of `firestore.rules` and Publish.
