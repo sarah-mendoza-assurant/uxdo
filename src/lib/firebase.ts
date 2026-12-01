@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
+import { browserLocalPersistence, getAuth, setPersistence } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
 const config = {
@@ -14,4 +14,6 @@ export const configured = Boolean(config.apiKey && config.projectId)
 
 const app = configured ? initializeApp(config) : undefined
 export const auth = app ? getAuth(app) : undefined
+// Keep people signed in (including demo users) across refreshes and browser restarts.
+if (auth) setPersistence(auth, browserLocalPersistence).catch(() => {})
 export const db = app ? getFirestore(app) : undefined
