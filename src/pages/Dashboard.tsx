@@ -29,8 +29,8 @@ export default function Dashboard() {
 
   type Recent = { key: string; title: string; sub: string; to: string; updatedAt: number; kind: 'feature' | 'solution'; solution?: Solution }
   const recent: Recent[] = [
-    ...featQ.items.map((f): Recent => ({ key: 'f' + f.id, kind: 'feature', title: f.name, sub: f.productName, to: `/w/${wid}/feature/${f.id}`, updatedAt: f.updatedAt })),
-    ...solQ.items.map((s): Recent => ({ key: 's' + s.id, kind: 'solution', title: s.title, sub: parent(feat(s.featureId)), to: `/w/${wid}/feature/${s.featureId}/solution/${s.id}`, updatedAt: s.updatedAt, solution: s })),
+    ...featQ.items.filter((x) => !x.archived).map((f): Recent => ({ key: 'f' + f.id, kind: 'feature', title: f.name, sub: f.productName, to: `/w/${wid}/feature/${f.id}`, updatedAt: f.updatedAt })),
+    ...solQ.items.filter((x) => !x.archived).map((s): Recent => ({ key: 's' + s.id, kind: 'solution', title: s.title, sub: parent(feat(s.featureId)), to: `/w/${wid}/feature/${s.featureId}/solution/${s.id}`, updatedAt: s.updatedAt, solution: s })),
   ].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6)
 
   return (

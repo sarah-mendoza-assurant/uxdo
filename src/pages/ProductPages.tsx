@@ -70,10 +70,11 @@ export function ProductPage() {
   if (prodQ.loading) return <p className="muted">Loading…</p>
   if (!p) return <div className="list"><EmptyState title="Product not found" action={<Link to="/products"><Button>Back to products</Button></Link>} /></div>
 
-  const feats = [...featQ.items].sort((a, b) => b.updatedAt - a.updatedAt)
+  const allFeats = featQ.items
+  const feats = allFeats.filter((x) => !x.archived).sort((a, b) => b.updatedAt - a.updatedAt)
   async function remove() {
     const ok = await confirm({
-      title: 'Delete this product?', body: `“${p!.name}” has no features, so only the product itself will be deleted. This cannot be undone.`,
+      title: 'Delete this product?', body: `“${p!.name}” has no features (not even archived ones), so only the product itself will be permanently deleted. This cannot be undone.`,
       confirmLabel: 'Delete product', destructive: true,
     })
     if (!ok) return
@@ -85,7 +86,7 @@ export function ProductPage() {
     <>
       <Breadcrumbs items={[{ label: 'Products', to: '/products' }, { label: p.name }]} />
       <PageHeader title={p.name} subtitle={p.description ? <span className="pre">{p.description}</span> : undefined}
-        actions={feats.length === 0 ? <Menu label="More product actions">{(close) => <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete product</MenuItem>}</Menu> : undefined} />
+        actions={allFeats.length === 0 ? <Menu label="More product actions">{(close) => <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete product</MenuItem>}</Menu> : undefined} />
       <section>
         <SectionHeader title="Features" count={feats.length}
           action={<Link to={`/products/${p.id}/features/new`}><Button variant="primary"><Plus />Create feature</Button></Link>} />

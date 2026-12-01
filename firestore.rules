@@ -24,13 +24,19 @@ service cloud.firestore {
       // Private to the owner: dashboard to-dos, products, notes, everything else.
       match /{collection}/{id} {
         allow read, write: if isOwner(wid)
-          && collection in ['products', 'tasks', 'notes', 'references', 'imports'];
+          && collection in ['products', 'tasks', 'references', 'imports'];
       }
 
       // Features and solutions: anyone can READ when marked public. Only the owner can write.
       match /features/{id} {
         allow read: if isOwner(wid) || resource.data.visibility == 'public';
         allow create, update: if isOwner(wid) && validVisibility() && shortText(request.resource.data.name);
+        allow delete: if isOwner(wid);
+      }
+      // Notes follow their solution: readable by anyone only when public.
+      match /notes/{id} {
+        allow read: if isOwner(wid) || resource.data.visibility == 'public';
+        allow create, update: if isOwner(wid) && validVisibility();
         allow delete: if isOwner(wid);
       }
       match /solutions/{id} {

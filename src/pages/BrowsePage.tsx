@@ -21,14 +21,16 @@ export default function BrowsePage({ kind }: { kind: 'feature' | 'solution' }) {
   const solQ = useDocs<Solution>(wid, 'solutions')
   const prodQ = useDocs<Product>(wid, 'products')
   const ts = terms(q)
+  const liveFeats = useMemo(() => featQ.items.filter((x) => !x.archived), [featQ.items])
+  const liveSols = useMemo(() => solQ.items.filter((x) => !x.archived), [solQ.items])
   const label = kind === 'feature' ? 'features' : 'UX solutions'
 
   const hits = useMemo(() => {
-    let r = (ts.length ? search(q, featQ.items, solQ.items) : listAll(featQ.items, solQ.items)).filter((h) => h.kind === kind)
+    let r = (ts.length ? search(q, liveFeats, liveSols) : listAll(liveFeats, liveSols)).filter((h) => h.kind === kind)
     if (product) r = r.filter((h) => h.productId === product)
     if (status) r = r.filter((h) => h.status === status)
     return r.sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title) : ts.length && sort === 'match' ? b.score - a.score : b.updatedAt - a.updatedAt)
-  }, [q, ts.length, kind, product, status, sort, featQ.items, solQ.items])
+  }, [q, ts.length, kind, product, status, sort, liveFeats, liveSols])
 
   const loading = featQ.loading || solQ.loading
   return (

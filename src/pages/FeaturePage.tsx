@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { FolderInput, Globe, Link2, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Archive, FolderInput, Globe, Link2, Lock, Pencil, Plus } from 'lucide-react'
 import { QuickAddTask, TaskRow } from '../components/TaskList'
 import { createSolution, SolutionListRow } from '../components/SolutionRow'
 import { Breadcrumbs, Button, EmptyState, Field, Menu, MenuItem, MoveDialog, PageHeader, SectionHeader, useFeedback } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { deleteFeature, moveFeature, setFeatureVisibility, updateItem, useDocById, useDocs } from '../lib/data'
+import { archiveFeature, moveFeature, restoreFeature, setFeatureVisibility, updateItem, useDocById, useDocs } from '../lib/data'
 import type { Feature, Product, Solution, Task } from '../lib/types'
 
 export default function FeaturePage() {
@@ -30,6 +30,7 @@ export default function FeaturePage() {
   const [savingStmt, setSavingStmt] = useState(false)
   const [copied, setCopied] = useState(false)
   const f = featQ.item
+  const live = solQ.items.filter((x) => !x.archived)
 
   if (featQ.loading) return <p className="muted">Loading…</p>
   if (!f) return (
@@ -37,7 +38,7 @@ export default function FeaturePage() {
       text={!user ? 'If this is yours, sign in from the top right.' : undefined} /></div>
   )
 
-  const sections = [...new Set(solQ.items.map((s) => s.section || 'General'))].sort()
+  const sections = [...new Set(live.map((s) => s.section || 'General'))].sort()
   const looseTasks = taskQ.items.filter((t) => !t.solutionId)
 
   async function add() {
@@ -61,7 +62,7 @@ export default function FeaturePage() {
       if (!ok) return
     }
     const next = f!.visibility === 'public' ? 'private' : 'public'
-    try { await setFeatureVisibility(wid!, f!, next, solQ.items); toast(next === 'public' ? 'Feature is now public' : 'Feature is now private') }
+    try { await setFeatureVisibility(wid!, f!, next, live); toast(next === 'public' ? 'Feature is now public' : 'Feature is now private') }
     catch (e) { toast(`Not changed: ${e instanceof Error ? e.message : 'unknown error'}`, 'error') }
   }
   async function saveStmt() {
@@ -77,15 +78,15 @@ export default function FeaturePage() {
     setMoving(false)
   }
   async function remove() {
-    const n = solQ.items.length
+    const n = live.length
     const ok = await confirm({
-      title: 'Delete this feature?',
-      body: `“${f!.name}” and its ${n} UX solution${n === 1 ? '' : 's'} will be permanently deleted, along with their notes. To-dos for this feature are kept but will no longer be linked to it. This cannot be undone.`,
-      confirmLabel: 'Delete feature', destructive: true,
+      title: 'Archive this feature?',
+      body: `“${f!.name}” and its ${n} UX solution${n === 1 ? '' : 's'} (with their notes and files) will move to the Archive. They will be hidden and no longer shared publicly. To-dos stay where they are. You can restore them, or delete them permanently, from the Archive.`,
+      confirmLabel: 'Archive feature',
     })
     if (!ok) return
-    try { await deleteFeature(wid!, f!.id, solQ.items, taskQ.items.map((t) => t.id)); toast('Feature deleted'); nav(`/products/${f!.productId}`) }
-    catch (e) { toast(`Not deleted: ${e instanceof Error ? e.message : 'unknown error'}`, 'error') }
+    try { await archiveFeature(wid!, f!, solQ.items); toast('Feature archived'); nav(`/products/${f!.productId}`) }
+    catch (e) { toast(`Not archived: ${e instanceof Error ? e.message : 'unknown error'}`, 'error') }
   }
 
   return (
@@ -105,13 +106,17 @@ export default function FeaturePage() {
           )}
           <Menu label="More feature actions">{(close) => (<>
             <MenuItem onClick={() => { close(); setMoving(true) }}><FolderInput aria-hidden />Move to another product</MenuItem>
-            <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete feature</MenuItem>
+            <MenuItem onClick={() => { close(); remove() }}><Archive aria-hidden />Archive feature</MenuItem>
           </>)}</Menu>
         </>} />
       {moving && (
         <MoveDialog title="Move feature" body={`Choose the product to move “${f.name}” to. Its solutions and to-dos move with it.`} label="Move to product"
           confirmLabel="Move feature" onClose={() => setMoving(false)} onConfirm={doMove}
           groups={[{ label: 'Products', options: prodQ.items.filter((p) => p.id !== f.productId).sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ value: p.id, label: p.name })) }]} />
+      )}
+      {f.archived && owner && (
+        <div className="banner" role="note"><span className="grow">This feature is archived. It is hidden and not shared.</span>
+          <Button small onClick={() => restoreFeature(wid!, f, solQ.items).then(() => toast('Feature restored')).catch((e) => toast(`Not restored: ${e.message}`, 'error'))}>Restore</Button></div>
       )}
       {(solQ.error || taskQ.error) && <p className="error" role="alert">{solQ.error || taskQ.error}</p>}
 
@@ -131,8 +136,8 @@ export default function FeaturePage() {
       )}
 
       <section className="section">
-        <SectionHeader title="UX solutions" count={solQ.items.length}
-          action={owner && !adding ? <Button variant="primary" onClick={() => setAdding(true)}><Plus />Add solution</Button> : undefined} />
+        <SectionHeader title="UX solutions" count={live.length}
+          action={owner && !adding && !f.archived ? <Button variant="primary" onClick={() => setAdding(true)}><Plus />Add solution</Button> : undefined} />
         {owner && adding && (
           <form className="card form-card active" style={{ marginBottom: 16 }} noValidate onSubmit={(e) => { e.preventDefault(); add() }}>
             <div className="form">
@@ -150,12 +155,12 @@ export default function FeaturePage() {
           </form>
         )}
         {solQ.loading ? <div className="list"><div className="list-empty">Loading…</div></div>
-          : solQ.items.length === 0 ? <div className="list"><EmptyState title={owner ? 'No solutions yet' : 'No public solutions yet'} text={owner ? 'Add the first one. A title is enough.' : undefined} /></div>
+          : live.length === 0 ? <div className="list"><EmptyState title={owner ? 'No solutions yet' : 'No public solutions yet'} text={owner ? 'Add the first one. A title is enough.' : undefined} /></div>
           : sections.map((sec) => (
             <div key={sec} style={{ marginTop: sections.length > 1 ? 16 : 0 }}>
               {!(sections.length === 1 && sec === 'General') && <h3 style={{ marginBottom: 8 }}>{sec}</h3>}
               <div className="list">
-                {solQ.items.filter((s) => (s.section || 'General') === sec).sort((a, b) => b.updatedAt - a.updatedAt).map((s) => <SolutionListRow key={s.id} wid={wid!} s={s} />)}
+                {live.filter((s) => (s.section || 'General') === sec).sort((a, b) => b.updatedAt - a.updatedAt).map((s) => <SolutionListRow key={s.id} wid={wid!} s={s} />)}
               </div>
             </div>
           ))}

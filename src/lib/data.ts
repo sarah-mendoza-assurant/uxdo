@@ -4,7 +4,8 @@ import {
   type DocumentData, type QueryConstraint,
 } from 'firebase/firestore'
 import { db } from './firebase'
-import type { Feature, Solution, Visibility } from './types'
+import { deleteAttachments } from './storage'
+import type { Attachment, Feature, Note, Solution, Visibility } from './types'
 
 const col = (wid: string, name: string) => collection(db!, 'workspaces', wid, name)
 
@@ -73,56 +74,106 @@ export function removeItem(wid: string, name: string, id: string) {
   return deleteDoc(doc(db!, 'workspaces', wid, name, id))
 }
 
-/** Switch a feature (and all its solutions) between private and public in one step. */
+const ref = (wid: string, name: string, id: string) => doc(db!, 'workspaces', wid, name, id)
+
+async function docsBy<T>(wid: string, name: string, field: string, value: string): Promise<(T & { id: string })[]> {
+  const snap = await getDocs(query(col(wid, name), where(field, '==', value)))
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as unknown as T & { id: string })
+}
+const notesBy = (wid: string, field: 'solutionId' | 'featureId', value: string) => docsBy<Note>(wid, 'notes', field, value)
+const attachmentsOf = (notes: Note[]): Attachment[] => notes.flatMap((n) => n.attachments ?? [])
+
+/** Switch a feature, its solutions and their notes between private and public in one step. */
 export async function setFeatureVisibility(wid: string, feature: Feature, v: Visibility, solutions: Solution[]) {
   const batch = writeBatch(db!)
   const now = Date.now()
-  batch.update(doc(db!, 'workspaces', wid, 'features', feature.id), { visibility: v, updatedAt: now })
+  batch.update(ref(wid, 'features', feature.id), { visibility: v, updatedAt: now })
+  for (const s of solutions) batch.update(ref(wid, 'solutions', s.id), { visibility: v, updatedAt: now })
+  for (const n of await notesBy(wid, 'featureId', feature.id)) batch.update(ref(wid, 'notes', n.id), { visibility: v })
+  await batch.commit()
+}
+
+/* ---------- Archive: hide first, delete only from the Archive ---------- */
+
+/** Archive a feature with its solutions. They are hidden everywhere and made private (so no longer shared). */
+export async function archiveFeature(wid: string, feature: Feature, solutions: Solution[]) {
+  const batch = writeBatch(db!)
+  const now = Date.now()
+  batch.update(ref(wid, 'features', feature.id), { archived: true, archivedAt: now, visibility: 'private', updatedAt: now })
   for (const s of solutions) {
-    batch.update(doc(db!, 'workspaces', wid, 'solutions', s.id), { visibility: v, updatedAt: now })
+    if (s.archived) continue // already archived on its own; stays that way when the feature is restored
+    batch.update(ref(wid, 'solutions', s.id), { archived: true, archivedAt: now, archivedBy: 'feature', visibility: 'private', updatedAt: now })
   }
+  for (const n of await notesBy(wid, 'featureId', feature.id)) batch.update(ref(wid, 'notes', n.id), { visibility: 'private' })
   await batch.commit()
 }
 
-/** Delete a feature and everything under it (solutions; to-dos are unlinked, not deleted). */
-export async function deleteFeature(wid: string, featureId: string, solutions: Solution[], taskIds: string[]) {
+/** Restore a feature and the solutions that were archived along with it. Everything stays private until re-shared. */
+export async function restoreFeature(wid: string, feature: Feature, solutions: Solution[]) {
   const batch = writeBatch(db!)
-  for (const id of await noteIdsBy(wid, 'featureId', featureId)) batch.delete(doc(db!, 'workspaces', wid, 'notes', id))
-  for (const s of solutions) batch.delete(doc(db!, 'workspaces', wid, 'solutions', s.id))
-  for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { featureId: '', solutionId: '' })
-  batch.delete(doc(db!, 'workspaces', wid, 'features', featureId))
+  const now = Date.now()
+  batch.update(ref(wid, 'features', feature.id), { archived: false, updatedAt: now })
+  for (const s of solutions) if (s.archived && s.archivedBy === 'feature') batch.update(ref(wid, 'solutions', s.id), { archived: false, archivedBy: '', updatedAt: now })
   await batch.commit()
 }
 
-/** Delete a solution and its notes. Its to-dos are kept (still on the feature) but unlinked from the solution. */
-export async function deleteSolution(wid: string, solutionId: string, taskIds: string[]) {
+export async function archiveSolution(wid: string, solution: Solution) {
   const batch = writeBatch(db!)
-  for (const id of await noteIdsBy(wid, 'solutionId', solutionId)) batch.delete(doc(db!, 'workspaces', wid, 'notes', id))
-  for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { solutionId: '' })
-  batch.delete(doc(db!, 'workspaces', wid, 'solutions', solutionId))
+  const now = Date.now()
+  batch.update(ref(wid, 'solutions', solution.id), { archived: true, archivedAt: now, archivedBy: 'solution', visibility: 'private', updatedAt: now })
+  for (const n of await notesBy(wid, 'solutionId', solution.id)) batch.update(ref(wid, 'notes', n.id), { visibility: 'private' })
   await batch.commit()
+}
+
+export function restoreSolution(wid: string, solution: Solution) {
+  return updateItem(wid, 'solutions', solution.id, { archived: false, archivedBy: '' })
+}
+
+/** PERMANENT. Delete a feature, its solutions, notes and attached files. To-dos are kept but unlinked. Call only from the Archive. */
+export async function deleteFeature(wid: string, featureId: string) {
+  const [solutions, notes, tasks] = await Promise.all([
+    docsBy<Solution>(wid, 'solutions', 'featureId', featureId), notesBy(wid, 'featureId', featureId), docsBy<{ id: string }>(wid, 'tasks', 'featureId', featureId),
+  ])
+  await deleteAttachments(attachmentsOf(notes))
+  const batch = writeBatch(db!)
+  for (const n of notes) batch.delete(ref(wid, 'notes', n.id))
+  for (const s of solutions) batch.delete(ref(wid, 'solutions', s.id))
+  for (const t of tasks) batch.update(ref(wid, 'tasks', t.id), { featureId: '', solutionId: '' })
+  batch.delete(ref(wid, 'features', featureId))
+  await batch.commit()
+}
+
+/** PERMANENT. Delete a solution, its notes and attached files. Its to-dos stay on the feature but are unlinked from it. Call only from the Archive. */
+export async function deleteSolution(wid: string, solutionId: string) {
+  const [notes, tasks] = await Promise.all([notesBy(wid, 'solutionId', solutionId), docsBy<{ id: string }>(wid, 'tasks', 'solutionId', solutionId)])
+  await deleteAttachments(attachmentsOf(notes))
+  const batch = writeBatch(db!)
+  for (const n of notes) batch.delete(ref(wid, 'notes', n.id))
+  for (const t of tasks) batch.update(ref(wid, 'tasks', t.id), { solutionId: '' })
+  batch.delete(ref(wid, 'solutions', solutionId))
+  await batch.commit()
+}
+
+/** Delete one note and its attached files. */
+export async function deleteNote(wid: string, note: Note) {
+  await deleteAttachments(note.attachments ?? [])
+  await removeItem(wid, 'notes', note.id)
 }
 
 /**
  * Move a solution under another feature (which may belong to a different product).
- * The solution takes on the new feature's visibility; its to-dos follow it to the new feature.
+ * The solution and its notes take on the new feature's visibility; its to-dos follow it.
  */
 export async function moveSolution(wid: string, solution: Solution, target: Feature, taskIds: string[]) {
   const batch = writeBatch(db!)
   const now = Date.now()
-  batch.update(doc(db!, 'workspaces', wid, 'solutions', solution.id), { featureId: target.id, visibility: target.visibility, updatedAt: now })
-  for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { featureId: target.id, updatedAt: now })
-  for (const id of await noteIdsBy(wid, 'solutionId', solution.id)) batch.update(doc(db!, 'workspaces', wid, 'notes', id), { featureId: target.id })
+  batch.update(ref(wid, 'solutions', solution.id), { featureId: target.id, visibility: target.visibility, updatedAt: now })
+  for (const id of taskIds) batch.update(ref(wid, 'tasks', id), { featureId: target.id, updatedAt: now })
+  for (const n of await notesBy(wid, 'solutionId', solution.id)) batch.update(ref(wid, 'notes', n.id), { featureId: target.id, visibility: target.visibility })
   await batch.commit()
 }
 
 /** Move a feature to another product. Its solutions and to-dos stay attached to the feature. */
 export function moveFeature(wid: string, feature: Feature, productId: string, productName: string) {
-  return updateDoc(doc(db!, 'workspaces', wid, 'features', feature.id), { productId, productName, updatedAt: Date.now() })
-}
-
-/** Ids of the notes attached to a solution (field "solutionId") or to a whole feature (field "featureId"). */
-async function noteIdsBy(wid: string, field: 'solutionId' | 'featureId', value: string): Promise<string[]> {
-  const snap = await getDocs(query(col(wid, 'notes'), where(field, '==', value)))
-  return snap.docs.map((d) => d.id)
+  return updateDoc(ref(wid, 'features', feature.id), { productId, productName, updatedAt: Date.now() })
 }

@@ -27,11 +27,12 @@ Timelines/Gantt, live ADO sync, OpenAI/AI API, team collaboration, automatic cas
 2. Create a Firebase project (console.firebase.google.com):
    - Build > Authentication > Get started > turn on **Google**.
    - Same screen: also enable **Anonymous** (powers the "Try the demo" button).
+   - Build > Storage > Get started (for note attachments). **Firebase may ask you to upgrade to the pay-as-you-go (Blaze) plan to use Storage.** Small personal use stays within the free allowance, but a card is required. Then paste `storage.rules` into Storage > Rules and Publish. Without this, notes work but file uploads are off.
    - Build > Firestore Database > Create database (production mode).
    - Project settings > Your apps > add a **Web app**; copy the four config values.
    - Firestore > Rules: paste the contents of `firestore.rules` and Publish.
    - Authentication > Settings > Authorized domains: add `sarah-mendoza-assurant.github.io`.
-3. Copy `.env.example` to `.env.local` and paste in the four values.
+3. Copy `.env.example` to `.env.local` and paste in the values (the Storage bucket is `<project-id>.firebasestorage.app`).
 4. `npm run dev` and open the address it prints (add `/uxdo/` to the end).
 
 ## Commands

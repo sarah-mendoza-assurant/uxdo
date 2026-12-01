@@ -33,6 +33,8 @@ export interface Feature {
   summary: string
   status: string
   visibility: Visibility
+  archived?: boolean
+  archivedAt?: number
   createdAt: number
   updatedAt: number
 }
@@ -58,6 +60,9 @@ export interface Solution {
   status: SolutionStatus
   refs: Ref[]
   relatedIds?: string[] // other solutions this one is linked to
+  archived?: boolean
+  archivedAt?: number
+  archivedBy?: 'feature' | 'solution' // 'feature' = archived because its feature was archived
   createdAt: number
   updatedAt: number
 }
@@ -80,7 +85,17 @@ export type NoteTag =
   | 'design-update' | 'design-decision' | 'edge-case' | 'ux-copy' | 'requirements'
   | 'feedback' | 'dev-review' | 'handoff' | 'future' | 'general'
 
-/** One entry in a solution's timeline. Private to the owner (never shown to visitors). */
+/** A file attached to a note. Stored in Firebase Storage at `path`; images also get a small thumbnail. */
+export interface Attachment {
+  id: string
+  name: string
+  type: string // MIME type
+  size: number // bytes
+  path: string
+  thumbPath?: string
+}
+
+/** One entry in a solution's timeline. Follows its solution's visibility (public only when the feature is public). */
 export interface Note {
   id: string
   solutionId: string
@@ -90,6 +105,8 @@ export interface Note {
   body: string
   date: string // YYYY-MM-DD, the day it happened (can be back-dated)
   link: { label: string; url: string } | null
+  attachments?: Attachment[]
+  visibility: Visibility
   createdAt: number
   updatedAt: number
 }

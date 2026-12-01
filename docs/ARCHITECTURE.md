@@ -76,6 +76,10 @@ Approved by the owner:
 
 8. **Demo mode:** a "Try the demo" button signs visitors in anonymously (Firebase Anonymous Auth). Each gets a private sandbox workspace, isolated from the owner and from other testers. Demo accounts cannot make anything public (enforced in the rules). No shared password exists.
 
+9. **Notes follow their solution's visibility** (public only when the feature is public). They carry a `visibility` field, kept in sync when a feature is made public/private or a solution is moved.
+10. **Attachments** (images, PDF, Word, up to 10 MB) live in Firebase Storage at `workspaces/{owner}/solutions/{solution}/...`; notes store only the file path, never a link with a token. Images also get a 480px thumbnail. Demo accounts cannot upload. Storage rules read the solution's visibility from Firestore.
+11. **Archive instead of delete.** Features and solutions are archived first (hidden, forced private, restorable). Permanent delete exists only on the Archive page and removes solutions, notes, files; to-dos are kept and unlinked.
+
 Still needed from the owner:
 - Node.js installed on this Mac.
 - Earlier Claude Home Warranty material (paste or folder) for the Phase B seed merge.

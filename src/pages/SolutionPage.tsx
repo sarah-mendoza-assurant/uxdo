@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ExternalLink, FolderInput, Link2, Plus, Trash2, Unlink, X } from 'lucide-react'
+import { Archive, ExternalLink, FolderInput, Link2, Plus, Unlink, X } from 'lucide-react'
 import { NotesTimeline } from '../components/NotesTimeline'
 import { QuickAddTask, TaskRow } from '../components/TaskList'
 import {
   Breadcrumbs, Button, EmptyState, Field, IconButton, Menu, MenuItem, MoveDialog, PageHeader, StatusBadge, solutionStatusLabel, useFeedback,
 } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { deleteSolution, moveSolution, updateItem, useDocById, useDocs } from '../lib/data'
+import { archiveSolution, moveSolution, restoreSolution, updateItem, useDocById, useDocs } from '../lib/data'
 import { shortDate, todayStr } from '../lib/dates'
 import { ItemIcon } from '../lib/icons'
 import { STATUSES, type Feature, type Ref, type Solution, type SolutionStatus, type Task } from '../lib/types'
@@ -107,13 +107,13 @@ export default function SolutionPage() {
   }
   async function remove() {
     const ok = await confirm({
-      title: 'Delete this solution?',
-      body: `“${s!.title}” and its notes will be permanently deleted. Its to-dos are kept on the feature but will no longer be linked to this solution. This cannot be undone.`,
-      confirmLabel: 'Delete solution', destructive: true,
+      title: 'Archive this solution?',
+      body: `“${s!.title}” (with its notes and files) will move to the Archive. It will be hidden and no longer shared publicly. Its to-dos stay where they are. You can restore it, or delete it permanently, from the Archive.`,
+      confirmLabel: 'Archive solution',
     })
     if (!ok) return
-    try { await deleteSolution(wid!, s!.id, taskQ.items.map((t) => t.id)); toast('Solution deleted'); nav(`/w/${wid}/feature/${fid}`) }
-    catch (e) { toast(`Not deleted: ${e instanceof Error ? e.message : 'unknown error'}`, 'error') }
+    try { await archiveSolution(wid!, s!); toast('Solution archived'); nav(`/w/${wid}/feature/${fid}`) }
+    catch (e) { toast(`Not archived: ${e instanceof Error ? e.message : 'unknown error'}`, 'error') }
   }
   async function doMove(targetId: string) {
     const target = allFeatQ.items.find((x) => x.id === targetId)!
@@ -126,9 +126,9 @@ export default function SolutionPage() {
     for (const i of items) by.set(i.group, [...(by.get(i.group) ?? []), { value: i.value, label: i.label }])
     return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([label, options]) => ({ label, options }))
   }
-  const moveGroups = grouped(allFeatQ.items.filter((x) => x.id !== s.featureId).map((x) => ({ value: x.id, label: x.name, group: x.productName })))
-  const related = (s.relatedIds ?? []).map((id) => allSolQ.items.find((x) => x.id === id)).filter((x): x is Solution => Boolean(x))
-  const linkGroups = grouped(allSolQ.items.filter((x) => x.id !== s.id && !(s.relatedIds ?? []).includes(x.id))
+  const moveGroups = grouped(allFeatQ.items.filter((x) => x.id !== s.featureId && !x.archived).map((x) => ({ value: x.id, label: x.name, group: x.productName })))
+  const related = (s.relatedIds ?? []).map((id) => allSolQ.items.find((x) => x.id === id)).filter((x): x is Solution => Boolean(x) && !x!.archived)
+  const linkGroups = grouped(allSolQ.items.filter((x) => x.id !== s.id && !x.archived && !(s.relatedIds ?? []).includes(x.id))
     .map((x) => ({ value: x.id, label: x.title, group: `${featById.get(x.featureId)?.productName ?? ''} › ${featById.get(x.featureId)?.name ?? ''}` })))
   const setRelated = (ids: string[], msg: string) => updateItem(wid!, 'solutions', s.id, { relatedIds: ids }).then(() => toast(msg)).catch((e) => toast(`Not saved: ${e.message}`, 'error'))
 
@@ -143,9 +143,13 @@ export default function SolutionPage() {
         subtitle={<span className="meta-row"><StatusBadge status={s.status} /><span className="meta-item"><ItemIcon kind="solution" section={s.section} />{s.section || 'General'}</span><span>Last updated {shortDate(new Date(s.updatedAt).toISOString().slice(0, 10))}</span>{!owner && <span>Read-only</span>}</span>}
         actions={owner && <Menu label="More solution actions">{(close) => (<>
           <MenuItem onClick={() => { close(); setDialog('move') }}><FolderInput aria-hidden />Move to another feature</MenuItem>
-          <MenuItem danger onClick={() => { close(); remove() }}><Trash2 aria-hidden />Delete solution</MenuItem>
+          <MenuItem onClick={() => { close(); remove() }}><Archive aria-hidden />Archive solution</MenuItem>
         </>)}</Menu>} />
 
+      {s.archived && owner && (
+        <div className="banner" role="note"><span className="grow">This solution is archived. It is hidden and not shared.</span>
+          <Button small onClick={() => (f?.archived ? toast('Restore its feature first, from the Archive.', 'error') : restoreSolution(wid!, s).then(() => toast('Solution restored')).catch((e) => toast(`Not restored: ${e.message}`, 'error')))}>Restore</Button></div>
+      )}
       <div className="sol-grid">
         <div className="stack">
           <section className="card">
@@ -171,7 +175,7 @@ export default function SolutionPage() {
             </section>
           )}
 
-          {owner && <NotesTimeline wid={wid!} s={s} />}
+          <NotesTimeline wid={wid!} s={s} readOnly={!owner} />
         </div>
 
         <aside className="stack side">

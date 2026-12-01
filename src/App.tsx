@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { House, LayoutList, LogOut, Menu as MenuIcon, Package } from 'lucide-react'
+import { Archive as ArchiveIcon, House, LayoutList, LogOut, Menu as MenuIcon, Package } from 'lucide-react'
 import { ItemIcon } from './lib/icons'
 import { AuthProvider, useAuth } from './lib/auth'
 import { configured } from './lib/firebase'
 import Dashboard from './pages/Dashboard'
 import FeaturePage from './pages/FeaturePage'
 import { FeatureNew, ProductNew, ProductPage } from './pages/ProductPages'
+import ArchivePage from './pages/ArchivePage'
 import BrowsePage from './pages/BrowsePage'
 import SolutionPage from './pages/SolutionPage'
 import Products from './pages/Products'
@@ -62,6 +63,7 @@ function Shell() {
     <main>
       <Routes>
         <Route path="/" element={guard(<Dashboard />)} />
+        <Route path="/archive" element={guard(<ArchivePage />)} />
         <Route path="/features" element={guard(<BrowsePage kind="feature" />)} />
         <Route path="/solutions" element={guard(<BrowsePage kind="solution" />)} />
         <Route path="/products" element={guard(<Products />)} />
@@ -99,6 +101,7 @@ function Shell() {
         <nav className="nav" aria-label="Workspace">
           <NavLink to="/features"><LayoutList aria-hidden />All features</NavLink>
           <NavLink to="/solutions"><span className="nav-ico" aria-hidden><ItemIcon kind="solution" /></span>UX solutions</NavLink>
+          <NavLink to="/archive"><ArchiveIcon aria-hidden />Archive</NavLink>
         </nav>
         <div className="sidebar-foot">
           <div className="who" title={user.email ?? ''}>{isDemo ? 'Demo account' : user.email}</div>
