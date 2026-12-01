@@ -92,3 +92,11 @@ export async function deleteFeature(wid: string, featureId: string, solutions: S
   batch.delete(doc(db!, 'workspaces', wid, 'features', featureId))
   await batch.commit()
 }
+
+/** Delete a solution. Its to-dos are kept (still on the feature) but unlinked from the solution. */
+export async function deleteSolution(wid: string, solutionId: string, taskIds: string[]) {
+  const batch = writeBatch(db!)
+  for (const id of taskIds) batch.update(doc(db!, 'workspaces', wid, 'tasks', id), { solutionId: '' })
+  batch.delete(doc(db!, 'workspaces', wid, 'solutions', solutionId))
+  await batch.commit()
+}

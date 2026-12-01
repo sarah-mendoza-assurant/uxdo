@@ -1,12 +1,14 @@
+import { useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { House, Layers, LogOut } from 'lucide-react'
+import { House, LogOut, Menu as MenuIcon, Package } from 'lucide-react'
 import { AuthProvider, useAuth } from './lib/auth'
 import { configured } from './lib/firebase'
 import Dashboard from './pages/Dashboard'
 import FeaturePage from './pages/FeaturePage'
-import { ProductNew, ProductPage } from './pages/ProductPages'
+import { FeatureNew, ProductNew, ProductPage } from './pages/ProductPages'
+import SolutionPage from './pages/SolutionPage'
 import Products from './pages/Products'
-import { Button } from './components/ui'
+import { Button, FeedbackProvider, IconButton } from './components/ui'
 
 function SignedOut() {
   const { signIn } = useAuth()
@@ -32,6 +34,8 @@ function Setup() {
 function Shell() {
   const { user, loading, signIn, logOut } = useAuth()
   const { pathname } = useLocation()
+  const [navOpen, setNavOpen] = useState(false)
+  useEffect(() => setNavOpen(false), [pathname])
   const inProducts = pathname.startsWith('/products') || pathname.startsWith('/w/')
   const guard = (el: React.ReactElement) => (loading ? <p className="muted">Loading…</p> : user ? el : <SignedOut />)
   const routes = (
@@ -41,7 +45,9 @@ function Shell() {
         <Route path="/products" element={guard(<Products />)} />
         <Route path="/products/new" element={guard(<ProductNew />)} />
         <Route path="/products/:pid" element={guard(<ProductPage />)} />
+        <Route path="/products/:pid/features/new" element={guard(<FeatureNew />)} />
         <Route path="/w/:wid/feature/:fid" element={<FeaturePage />} />
+        <Route path="/w/:wid/feature/:fid/solution/:sid" element={<SolutionPage />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </main>
@@ -59,23 +65,30 @@ function Shell() {
   }
   return (
     <div className="app">
-      <aside className="sidebar">
+      <div className={`scrim ${navOpen ? 'show' : ''}`} onClick={() => setNavOpen(false)} />
+      <aside className={`sidebar ${navOpen ? 'open' : ''}`} id="sidebar">
         <Link to="/" className="wordmark">UXDO</Link>
         <nav className="nav" aria-label="Main">
           <NavLink to="/" end><House aria-hidden />Dashboard</NavLink>
-          <NavLink to="/products" aria-current={inProducts ? 'page' : undefined}><Layers aria-hidden />Products</NavLink>
+          <NavLink to="/products" aria-current={inProducts ? 'page' : undefined}><Package aria-hidden />Products</NavLink>
         </nav>
         <div className="sidebar-foot">
           <div className="who" title={user.email ?? ''}>{user.email}</div>
           <button onClick={logOut}><LogOut aria-hidden />Sign out</button>
         </div>
       </aside>
-      <div className="content">{routes}</div>
+      <div className="content">
+        <div className="mobilebar">
+          <IconButton label="Open navigation menu" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen(true)}><MenuIcon /></IconButton>
+          <Link to="/" className="wordmark">UXDO</Link>
+        </div>
+        {routes}
+      </div>
     </div>
   )
 }
 
 export default function App() {
   if (!configured) return <Setup />
-  return <AuthProvider><HashRouter><Shell /></HashRouter></AuthProvider>
+  return <AuthProvider><FeedbackProvider><HashRouter><Shell /></HashRouter></FeedbackProvider></AuthProvider>
 }

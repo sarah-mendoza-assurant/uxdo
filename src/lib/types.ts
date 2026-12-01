@@ -61,11 +61,14 @@ export interface Solution {
   updatedAt: number
 }
 
+export type TaskStatus = 'todo' | 'in-progress' | 'in-review'
+
 export interface Task {
   id: string
   title: string
   date: string // YYYY-MM-DD
   done: boolean
+  status?: TaskStatus // optional: older tasks have none and count as 'todo'
   featureId: string
   solutionId: string
   createdAt: number
