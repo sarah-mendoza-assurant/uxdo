@@ -77,7 +77,7 @@ Approved by the owner:
 8. **Demo mode:** a "Try the demo" button signs visitors in anonymously (Firebase Anonymous Auth). Each gets a private sandbox workspace, isolated from the owner and from other testers. Demo accounts cannot make anything public (enforced in the rules). No shared password exists.
 
 9. **Notes follow their solution's visibility** (public only when the feature is public). They carry a `visibility` field, kept in sync when a feature is made public/private or a solution is moved.
-10. **Attachments** (images, PDF, Word, up to 10 MB) live in Firebase Storage at `workspaces/{owner}/solutions/{solution}/...`; notes store only the file path, never a link with a token. Images also get a 480px thumbnail. Demo accounts cannot upload. Storage rules read the solution's visibility from Firestore.
+10. **Attachments** (images, PDF, Word) are stored free inside Firestore, under their note: `workspaces/{owner}/notes/{note}/files/{file}`, as data URLs. Images are shrunk in the browser (max 1600px, under 700 KB) and keep a small thumbnail on the note; PDF/Word files must be under 700 KB (a Firestore document holds about 1 MB). Larger files use the note's link field. Files follow their note's visibility via the rules; demo accounts cannot store files. No Firebase Storage, SharePoint or billing needed. If limits become a problem, the attachment layer (`lib/files.ts`) is the only place to swap for Storage or SharePoint (Microsoft Graph).
 11. **Archive instead of delete.** Features and solutions are archived first (hidden, forced private, restorable). Permanent delete exists only on the Archive page and removes solutions, notes, files; to-dos are kept and unlinked.
 
 Still needed from the owner:

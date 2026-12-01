@@ -261,3 +261,14 @@ select.select option, select.select optgroup { font: inherit; color: var(--text)
 .banner .grow { min-width: 200px; }
 .arow { display: flex; align-items: center; gap: var(--s3); padding: var(--s4); flex-wrap: wrap; }
 .arow .title { font-weight: 500; overflow-wrap: anywhere; } .arow .grow { min-width: 220px; }
+
+/* ===== Files: drop zone, thumbnails, full-size preview ===== */
+.dropzone { border: 1.5px dashed var(--border-input); border-radius: var(--r); padding: var(--s4); display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; background: var(--surface); }
+.dropzone.over { border-color: var(--blue); background: var(--blue-bg); }
+button.thumb, button.filechip { font: inherit; text-align: left; cursor: pointer; }
+button.thumb { padding: 0; } .thumb img { display: block; }
+.lightbox { width: min(960px, calc(100vw - 32px)); }
+.lightbox-body { display: grid; place-items: center; min-height: 160px; max-height: 70vh; overflow: auto; background: var(--hover); border-radius: var(--r); }
+.lightbox-body img { max-width: 100%; max-height: 70vh; display: block; } .lightbox-body img.blur { filter: blur(2px); }
+.pending li img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; flex: none; }
+a.btn { text-decoration: none; color: var(--text); } a.btn:hover { text-decoration: none; }

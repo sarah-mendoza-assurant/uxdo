@@ -4,7 +4,7 @@ import {
   type DocumentData, type QueryConstraint,
 } from 'firebase/firestore'
 import { db } from './firebase'
-import { deleteAttachments } from './storage'
+import type { Prepared } from './files'
 import type { Attachment, Feature, Note, Solution, Visibility } from './types'
 
 const col = (wid: string, name: string) => collection(db!, 'workspaces', wid, name)
@@ -81,7 +81,11 @@ async function docsBy<T>(wid: string, name: string, field: string, value: string
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as unknown as T & { id: string })
 }
 const notesBy = (wid: string, field: 'solutionId' | 'featureId', value: string) => docsBy<Note>(wid, 'notes', field, value)
-const attachmentsOf = (notes: Note[]): Attachment[] => notes.flatMap((n) => n.attachments ?? [])
+const fileRef = (wid: string, noteId: string, fileId: string) => doc(db!, 'workspaces', wid, 'notes', noteId, 'files', fileId)
+/** Queue deletion of every file stored under these notes. */
+function deleteFilesOf(batch: ReturnType<typeof writeBatch>, wid: string, notes: Note[]) {
+  for (const n of notes) for (const a of n.attachments ?? []) batch.delete(fileRef(wid, n.id, a.id))
+}
 
 /** Switch a feature, its solutions and their notes between private and public in one step. */
 export async function setFeatureVisibility(wid: string, feature: Feature, v: Visibility, solutions: Solution[]) {
@@ -134,8 +138,8 @@ export async function deleteFeature(wid: string, featureId: string) {
   const [solutions, notes, tasks] = await Promise.all([
     docsBy<Solution>(wid, 'solutions', 'featureId', featureId), notesBy(wid, 'featureId', featureId), docsBy<{ id: string }>(wid, 'tasks', 'featureId', featureId),
   ])
-  await deleteAttachments(attachmentsOf(notes))
   const batch = writeBatch(db!)
+  deleteFilesOf(batch, wid, notes)
   for (const n of notes) batch.delete(ref(wid, 'notes', n.id))
   for (const s of solutions) batch.delete(ref(wid, 'solutions', s.id))
   for (const t of tasks) batch.update(ref(wid, 'tasks', t.id), { featureId: '', solutionId: '' })
@@ -146,18 +150,40 @@ export async function deleteFeature(wid: string, featureId: string) {
 /** PERMANENT. Delete a solution, its notes and attached files. Its to-dos stay on the feature but are unlinked from it. Call only from the Archive. */
 export async function deleteSolution(wid: string, solutionId: string) {
   const [notes, tasks] = await Promise.all([notesBy(wid, 'solutionId', solutionId), docsBy<{ id: string }>(wid, 'tasks', 'solutionId', solutionId)])
-  await deleteAttachments(attachmentsOf(notes))
   const batch = writeBatch(db!)
+  deleteFilesOf(batch, wid, notes)
   for (const n of notes) batch.delete(ref(wid, 'notes', n.id))
   for (const t of tasks) batch.update(ref(wid, 'tasks', t.id), { solutionId: '' })
   batch.delete(ref(wid, 'solutions', solutionId))
   await batch.commit()
 }
 
-/** Delete one note and its attached files. */
+/** Create a note and its files together, so a note is never saved without its files (or the reverse). */
+export async function createNote(wid: string, data: DocumentData, added: Prepared[]) {
+  const batch = writeBatch(db!)
+  const now = Date.now()
+  const noteRef = doc(col(wid, 'notes'))
+  batch.set(noteRef, { ...data, attachments: added.map((p) => p.att), createdAt: now, updatedAt: now })
+  for (const p of added) batch.set(fileRef(wid, noteRef.id, p.att.id), { data: p.data, name: p.att.name, type: p.att.type, size: p.att.size, createdAt: now })
+  await batch.commit()
+}
+
+/** Save a note's edits: new files are added, files the user removed are deleted. */
+export async function saveNote(wid: string, note: Note, data: DocumentData, kept: Attachment[], added: Prepared[]) {
+  const batch = writeBatch(db!)
+  const now = Date.now()
+  batch.update(ref(wid, 'notes', note.id), { ...data, attachments: [...kept, ...added.map((p) => p.att)], updatedAt: now })
+  for (const p of added) batch.set(fileRef(wid, note.id, p.att.id), { data: p.data, name: p.att.name, type: p.att.type, size: p.att.size, createdAt: now })
+  for (const a of note.attachments ?? []) if (!kept.some((k) => k.id === a.id)) batch.delete(fileRef(wid, note.id, a.id))
+  await batch.commit()
+}
+
+/** Delete one note and its files. */
 export async function deleteNote(wid: string, note: Note) {
-  await deleteAttachments(note.attachments ?? [])
-  await removeItem(wid, 'notes', note.id)
+  const batch = writeBatch(db!)
+  deleteFilesOf(batch, wid, [note])
+  batch.delete(ref(wid, 'notes', note.id))
+  await batch.commit()
 }
 
 /**

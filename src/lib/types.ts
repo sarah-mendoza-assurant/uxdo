@@ -85,14 +85,13 @@ export type NoteTag =
   | 'design-update' | 'design-decision' | 'edge-case' | 'ux-copy' | 'requirements'
   | 'feedback' | 'dev-review' | 'handoff' | 'future' | 'general'
 
-/** A file attached to a note. Stored in Firebase Storage at `path`; images also get a small thumbnail. */
+/** Describes a file attached to a note. Images carry a small thumbnail; the file itself is stored under the note (see lib/files.ts). */
 export interface Attachment {
   id: string
   name: string
   type: string // MIME type
-  size: number // bytes
-  path: string
-  thumbPath?: string
+  size: number // bytes, as stored
+  thumb?: string // small JPEG as a data URL (images only)
 }
 
 /** One entry in a solution's timeline. Follows its solution's visibility (public only when the feature is public). */

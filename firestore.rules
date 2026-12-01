@@ -38,6 +38,16 @@ service cloud.firestore {
         allow read: if isOwner(wid) || resource.data.visibility == 'public';
         allow create, update: if isOwner(wid) && validVisibility();
         allow delete: if isOwner(wid);
+
+        // Files attached to a note (images, PDFs, Word). They follow the note: readable by anyone
+        // only while the note is public. Demo accounts cannot store files. Each file must fit in one document.
+        match /files/{fileId} {
+          allow read: if isOwner(wid)
+            || get(/databases/$(database)/documents/workspaces/$(wid)/notes/$(id)).data.visibility == 'public';
+          allow create, update: if isOwner(wid) && !isAnon()
+            && request.resource.data.data is string && request.resource.data.data.size() < 980000;
+          allow delete: if isOwner(wid);
+        }
       }
       match /solutions/{id} {
         allow read: if isOwner(wid) || resource.data.visibility == 'public';

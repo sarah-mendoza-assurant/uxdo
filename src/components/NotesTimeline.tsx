@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { useRef } from 'react'
 import { ExternalLink, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
-import { addItem, deleteNote, updateItem, useDocs } from '../lib/data'
+import { createNote, deleteNote, saveNote, updateItem, useDocs } from '../lib/data'
 import { shortDate, todayStr } from '../lib/dates'
 import { NOTE_TAGS, TagChip } from '../lib/noteTags'
-import { ACCEPT, checkFile, deleteAttachments, uploadAttachment, uploadsEnabled } from '../lib/storage'
+import { ACCEPT, MAX_FILES_PER_NOTE, checkFile, prepareAttachment, type Prepared } from '../lib/files'
 import type { Attachment, Note, NoteTag, Solution } from '../lib/types'
 import { AttachmentList, PendingFiles } from './Attachments'
 import { Button, EmptyState, Field, Menu, MenuItem, useFeedback } from './ui'
@@ -23,12 +23,23 @@ function NoteForm({ initial, submitLabel, onCancel, onSave }: { initial: Draft; 
   const pick = useRef<HTMLInputElement>(null)
   const [fileErr, setFileErr] = useState('')
   const set = (k: keyof Draft, v: string) => { setD({ ...d, [k]: v }); setErr(''); setLinkErr('') }
-  function addFiles(list: FileList | null) {
+  const [over, setOver] = useState(false)
+  function addFiles(list: FileList | File[] | null) {
     const picked = [...(list ?? [])]
+    if (!picked.length || isDemo) return
     const bad = picked.map(checkFile).find(Boolean)
-    setFileErr(bad ?? '')
-    setD({ ...d, files: [...d.files, ...picked.filter((f) => !checkFile(f))] })
+    const ok = picked.filter((f) => !checkFile(f))
+    const room = MAX_FILES_PER_NOTE - d.kept.length - d.files.length
+    setFileErr(bad ?? (ok.length > room ? `A note can have up to ${MAX_FILES_PER_NOTE} files.` : ''))
+    setD({ ...d, files: [...d.files, ...ok.slice(0, Math.max(0, room))] })
     if (pick.current) pick.current.value = ''
+  }
+  /** Pasting a screenshot (or copied image) from the clipboard attaches it. */
+  function onPaste(e: React.ClipboardEvent) {
+    const imgs = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
+    if (!imgs.length) return
+    e.preventDefault()
+    addFiles(imgs.map((f, i) => new File([f], `Screenshot ${new Date().toISOString().slice(0, 16).replace('T', ' ')}${imgs.length > 1 ? ` (${i + 1})` : ''}.png`, { type: f.type })))
   }
   async function submit() {
     if (busy) return
@@ -38,7 +49,7 @@ function NoteForm({ initial, submitLabel, onCancel, onSave }: { initial: Draft; 
     try { await onSave(d) } catch { setBusy(false) } // the caller shows the error; the form keeps what was typed
   }
   return (
-    <form className="card form-card active" noValidate onSubmit={(e) => { e.preventDefault(); submit() }}>
+    <form className="card form-card active" noValidate onPaste={onPaste} onSubmit={(e) => { e.preventDefault(); submit() }}>
       <div className="form">
         <div className="field">
           <span className="label" id="tag-label">Tag</span>
@@ -58,14 +69,17 @@ function NoteForm({ initial, submitLabel, onCancel, onSave }: { initial: Draft; 
         <div className="field">
           <span className="label">Files<span className="opt"> (optional)</span></span>
           <PendingFiles kept={d.kept} files={d.files} onRemoveKept={(id) => setD({ ...d, kept: d.kept.filter((a) => a.id !== id) })} onRemoveFile={(i) => setD({ ...d, files: d.files.filter((_, j) => j !== i) })} />
-          {!uploadsEnabled ? <p className="meta">File uploads are not set up yet.</p>
-            : isDemo ? <p className="meta">File uploads are not available in demo mode.</p>
-            : <>
-              <input ref={pick} type="file" className="sr-only" multiple accept={ACCEPT} id="note-files" tabIndex={-1} onChange={(e) => addFiles(e.target.files)} />
-              <div><Button onClick={() => pick.current?.click()}><Paperclip />Add files</Button></div>
-              <p className="meta">Images, PDF or Word documents, up to 10 MB each.</p>
+          {isDemo ? <p className="meta">File uploads are not available in demo mode.</p> : (
+            <div className={`dropzone ${over ? 'over' : ''}`}
+              onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+              onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files) }}>
+              <input ref={pick} type="file" className="sr-only" multiple accept={ACCEPT} tabIndex={-1} onChange={(e) => addFiles(e.target.files)} />
+              <p>Drag files here, paste a screenshot, or</p>
+              <Button onClick={() => pick.current?.click()}><Paperclip />Choose files</Button>
+              <p className="meta">Images (shrunk automatically), plus PDF or Word files up to 700 KB. Up to {MAX_FILES_PER_NOTE} per note.</p>
               {fileErr && <p className="error" role="alert">{fileErr}</p>}
-            </>}
+            </div>
+          )}
         </div>
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <div className="grow" style={{ minWidth: 200 }}><Field label="Link name" optional><input className="input" value={d.linkLabel} placeholder="Figma, Closing details" onChange={(e) => set('linkLabel', e.target.value)} /></Field></div>
@@ -99,7 +113,7 @@ function NoteCard({ wid, n, onEdit, readOnly }: { wid: string; n: Note; onEdit: 
         </Menu>}
       </div>
       {n.body && <p className="pre note-body">{n.body}</p>}
-      <AttachmentList items={n.attachments ?? []} />
+      <AttachmentList wid={wid} noteId={n.id} items={n.attachments ?? []} />
       {n.link && (
         <a className="note-link" href={n.link.url} target="_blank" rel="noopener noreferrer">
           <span className="grow">{n.link.label || n.link.url}</span><ExternalLink aria-hidden /><span className="sr-only"> (opens in a new tab)</span>
@@ -107,11 +121,6 @@ function NoteCard({ wid, n, onEdit, readOnly }: { wid: string; n: Note; onEdit: 
       )}
     </div>
   )
-}
-
-function friendly(e: unknown) {
-  const m = e instanceof Error ? e.message : 'unknown error'
-  return /storage\//.test(m) ? 'the file could not be uploaded. Check that file storage is turned on in Firebase and its rules are published.' : m
 }
 
 /** Everything done on a solution, newest first, as a timeline. */
@@ -127,30 +136,23 @@ export function NotesTimeline({ wid, s, readOnly = false }: { wid: string; s: So
     tag: d.tag, title: d.title.trim(), body: d.body.trim(), date: d.date, attachments,
     link: d.linkUrl.trim() ? { label: d.linkLabel.trim(), url: d.linkUrl.trim() } : null,
   })
-  /** Upload the chosen files; if one fails, remove the ones already uploaded so nothing is left behind. */
-  async function upload(files: File[]): Promise<Attachment[]> {
-    const done: Attachment[] = []
-    try { for (const f of files) done.push(await uploadAttachment(wid, s.id, f)) }
-    catch (e) { await deleteAttachments(done); throw e }
-    return done
-  }
+  /** Prepare (shrink/encode) the chosen files. Nothing is saved until every file is ready. */
+  const prepare = (files: File[]): Promise<Prepared[]> => Promise.all(files.map(prepareAttachment))
   async function create(d: Draft) {
     try {
-      const atts = await upload(d.files)
-      await addItem(wid, 'notes', { solutionId: s.id, featureId: s.featureId, visibility: s.visibility, ...payload(d, atts) })
+      const added = await prepare(d.files)
+      await createNote(wid, { solutionId: s.id, featureId: s.featureId, visibility: s.visibility, ...payload(d, added.map((p) => p.att)) }, added)
       updateItem(wid, 'solutions', s.id, {}) // bumps "recently updated"
       toast('Note added'); setAdding(false)
     } catch (e) { toast(`Not saved: ${e instanceof Error ? e.message : 'unknown error'}`, 'error'); throw e }
   }
   async function edit(id: string, d: Draft) {
     try {
-      const original = notes.find((n) => n.id === id)?.attachments ?? []
-      const added = await upload(d.files)
-      await updateItem(wid, 'notes', id, { ...payload(d, [...d.kept, ...added]), visibility: s.visibility })
-      await deleteAttachments(original.filter((a) => !d.kept.some((k) => k.id === a.id)))
+      const note = notes.find((n) => n.id === id)!
+      const added = await prepare(d.files)
+      await saveNote(wid, note, { ...payload(d, []), visibility: s.visibility }, d.kept, added)
       toast('Note saved'); setEditing(null)
-    }
-    catch (e) { toast(`Not saved: ${friendly(e)}`, 'error'); throw e }
+    } catch (e) { toast(`Not saved: ${e instanceof Error ? e.message : 'unknown error'}`, 'error'); throw e }
   }
 
   return (
