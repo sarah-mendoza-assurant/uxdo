@@ -181,3 +181,10 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--s8) var(--s10); }
 }
 .savebar { position: sticky; bottom: 0; background: var(--page); padding: var(--s3) 0; border-top: 1px solid var(--border); margin-top: var(--s6); z-index: 5; }
 .demo-bar { background: var(--warn-bg); color: var(--warn); padding: var(--s2) var(--s6); font-size: 13px; line-height: 20px; border-bottom: 1px solid var(--border); }
+mark { background: var(--warn-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
+.nav-label { padding: var(--s6) var(--s3) var(--s2); font-size: 13px; color: var(--muted); font-weight: 500; }
+.nav-ico { display: inline-flex; } .nav-ico svg { width: 18px; height: 18px; stroke-width: 1.85; color: var(--text-2); }
+.nav a[aria-current=page] .nav-ico svg { color: var(--blue); }
+.tabs { display: flex; gap: var(--s1); border-bottom: 1px solid var(--border); margin-bottom: var(--s4); }
+.tab { display: inline-flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s3); border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-weight: 500; color: var(--text-2); cursor: pointer; margin-bottom: -1px; }
+.tab:hover { color: var(--text); } .tab.on { color: var(--blue); border-bottom-color: var(--blue); }

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { House, LogOut, Menu as MenuIcon, Package } from 'lucide-react'
+import { House, LayoutList, LogOut, Menu as MenuIcon, Package, Search as SearchIcon } from 'lucide-react'
+import { ItemIcon } from './lib/icons'
 import { AuthProvider, useAuth } from './lib/auth'
 import { configured } from './lib/firebase'
 import Dashboard from './pages/Dashboard'
 import FeaturePage from './pages/FeaturePage'
 import { FeatureNew, ProductNew, ProductPage } from './pages/ProductPages'
+import BrowsePage from './pages/BrowsePage'
+import SearchPage from './pages/SearchPage'
 import SolutionPage from './pages/SolutionPage'
 import Products from './pages/Products'
 import { Button, FeedbackProvider, IconButton } from './components/ui'
@@ -38,12 +41,15 @@ function Shell() {
   const { pathname } = useLocation()
   const [navOpen, setNavOpen] = useState(false)
   useEffect(() => setNavOpen(false), [pathname])
-  const inProducts = pathname.startsWith('/products') || pathname.startsWith('/w/')
+  const inProducts = pathname.startsWith('/products')
   const guard = (el: React.ReactElement) => (loading ? <p className="muted">Loading…</p> : user ? el : <SignedOut />)
   const routes = (
     <main>
       <Routes>
         <Route path="/" element={guard(<Dashboard />)} />
+        <Route path="/features" element={guard(<BrowsePage kind="feature" />)} />
+        <Route path="/solutions" element={guard(<BrowsePage kind="solution" />)} />
+        <Route path="/search" element={guard(<SearchPage />)} />
         <Route path="/products" element={guard(<Products />)} />
         <Route path="/products/new" element={guard(<ProductNew />)} />
         <Route path="/products/:pid" element={guard(<ProductPage />)} />
@@ -72,7 +78,13 @@ function Shell() {
         <Link to="/" className="wordmark">UXDO</Link>
         <nav className="nav" aria-label="Main">
           <NavLink to="/" end><House aria-hidden />Dashboard</NavLink>
+          <NavLink to="/search"><SearchIcon aria-hidden />Search</NavLink>
           <NavLink to="/products" aria-current={inProducts ? 'page' : undefined}><Package aria-hidden />Products</NavLink>
+        </nav>
+        <div className="nav-label">Workspace</div>
+        <nav className="nav" aria-label="Workspace">
+          <NavLink to="/features"><LayoutList aria-hidden />All features</NavLink>
+          <NavLink to="/solutions"><span className="nav-ico" aria-hidden><ItemIcon kind="solution" /></span>UX solutions</NavLink>
         </nav>
         <div className="sidebar-foot">
           <div className="who" title={user.email ?? ''}>{isDemo ? 'Demo account' : user.email}</div>

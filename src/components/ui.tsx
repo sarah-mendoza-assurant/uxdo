@@ -69,7 +69,7 @@ export function EmptyState({ title, text, action }: { title: string; text?: stri
 }
 
 /** A whole-row link with an optional icon, title, subtitle and trailing content. Used for every navigable list. */
-export function RowLink({ to, icon, title, sub, trailing }: { to: string; icon?: ReactNode; title: string; sub?: string; trailing?: ReactNode }) {
+export function RowLink({ to, icon, title, sub, trailing }: { to: string; icon?: ReactNode; title: ReactNode; sub?: ReactNode; trailing?: ReactNode }) {
   return (
     <Link to={to} className="row-link">
       {icon && <span className="item-icon" aria-hidden>{icon}</span>}
