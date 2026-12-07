@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The workspace id is the owner's user id, so ownership = "your uid matches".
+    function isOwner(wid) {
+      return request.auth != null && request.auth.uid == wid;
+    }
+    function shortText(v) {
+      return v is string && v.size() <= 300;
+    }
+    // Demo (anonymous) accounts get a private sandbox but can never publish anything.
+    function isAnon() {
+      return request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function validVisibility() {
+      return request.resource.data.visibility in ['private', 'public']
+        && (request.resource.data.visibility == 'private' || !isAnon());
+    }
+
+    match /workspaces/{wid} {
+      allow read, write: if isOwner(wid);
+
+      // Private to the owner: dashboard to-dos, products, notes, everything else.
+      match /{collection}/{id} {
+        allow read, write: if isOwner(wid)
+          && collection in ['products', 'tasks', 'references', 'imports'];
+      }
+
+      // Features and solutions: anyone can READ when marked public. Only the owner can write.
+      match /features/{id} {
+        allow read: if isOwner(wid) || resource.data.visibility == 'public';
+        allow create, update: if isOwner(wid) && validVisibility() && shortText(request.resource.data.name);
+        allow delete: if isOwner(wid);
+      }
+      // Notes follow their solution: readable by anyone only when public.
+      match /notes/{id} {
+        allow read: if isOwner(wid) || resource.data.visibility == 'public';
+        allow create, update: if isOwner(wid) && validVisibility();
+        allow delete: if isOwner(wid);
+
+        // Files attached to a note (images, PDFs, Word). They follow the note: readable by anyone
+        // only while the note is public. Demo accounts cannot store files. Each file must fit in one document.
+        match /files/{fileId} {
+          allow read: if isOwner(wid)
+            || get(/databases/$(database)/documents/workspaces/$(wid)/notes/$(id)).data.visibility == 'public';
+          allow create, update: if isOwner(wid) && !isAnon()
+            && request.resource.data.data is string && request.resource.data.data.size() < 980000;
+          allow delete: if isOwner(wid);
+        }
+      }
+      match /solutions/{id} {
+        allow read: if isOwner(wid) || resource.data.visibility == 'public';
+        allow create, update: if isOwner(wid) && validVisibility() && shortText(request.resource.data.title);
+        allow delete: if isOwner(wid);
+      }
+    }
+  }
+}

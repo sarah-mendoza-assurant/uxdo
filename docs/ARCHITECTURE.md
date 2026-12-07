@@ -28,21 +28,20 @@ workspaces/{wid}                     name, ownerId, memberIds[], createdAt
   notes/{id}                         sourceText, context, decisionStatus, featureId?, solutionId?, sourceRef
   references/{id}                    type (figma|ado|prototype|document|other), label, url, linkedType, linkedId
   imports/{id}                       filename, kind, status, createdAt (for duplicate detection)
-shares/{token}                       read-only published snapshot: ownerId, scope, data, revoked
 ```
 
 Why flat collections with IDs: a task is one record shown on the dashboard and inside its solution (same record, so completion and rescheduling stay in sync). Search and "recently updated" are simple queries.
 
 Solution status values keep the brief's distinctions: `requirement`, `proposed`, `confirmed`, `shipped`, `pending`, `needs-review`. Provenance values: `chatgpt`, `claude`, `figma-verified`, `user-confirmed`.
 
-**Sharing design (Phase C):** sharing publishes a *snapshot copy* into `shares/{token}` with an unguessable token. The private data is never made public; revoking deletes or flags the snapshot. This avoids accidentally exposing confidential notes.
+**Sharing design (revised):** each feature has `visibility: "private" | "public"` (default `private`). Solutions inherit their feature's visibility (stored on the solution too, so rules and queries stay simple). Tasks, notes, imports and the dashboard are always owner-only. Anyone can browse public features and solutions read-only; only the signed-in owner can edit. This replaces the snapshot-copy idea.
 
 ## 3. Security rules (outline)
 - Default deny.
 - `workspaces/{wid}/**`: read/write only if `request.auth.uid` is the workspace owner (later: in `memberIds`).
+- Exception: `features` and `solutions` are readable by anyone when `visibility == 'public'`. Writes stay owner-only. `products`, `tasks`, `notes`, `references`, `imports` are never public (a feature stores a copy of its product name so public pages can show it).
 - Validate on write: required fields, string length caps, allowed enum values, `ownerId == auth.uid`.
-- `shares/{token}`: public read only when `revoked == false`; only the owner can create/update/delete. Never listable.
-- Tests with the Firebase emulator: signed-out blocked, other user blocked, share revoke works.
+- Tests with the Firebase emulator: signed-out visitors can read public items but not private ones or tasks, and cannot write; another signed-in user cannot write; switching an item back to private hides it.
 
 ## 4. Authentication
 Firebase Auth with **Google sign-in** (simplest; no passwords to manage), email/password as optional second method. First sign-in creates the user doc and a private workspace. Corporate SSO is not assumed. The Firebase web config values are not secrets; they are supplied via GitHub Actions variables, not hard-coded. No service account keys anywhere.
@@ -65,10 +64,22 @@ Seed JSON is built from the PDF inventory plus prior Claude work, then imported 
 6. **.xls import** is deferred; only .xlsx and .docx are planned, tested before claimed.
 7. **Rich text** adds complexity; proposal: Markdown-style text with a simple editor in MVP.
 
-## 8. Decisions needing your approval
-1. Google sign-in as the main sign-in method?
-2. Snapshot-copy approach for sharing?
-3. Seed data kept out of the repo?
-4. Repo visibility (public or private) and willingness to use GitHub Pages with it?
-5. OK to start Phase A once Node.js is installed?
-6. Where is the earlier Claude HW solutioning, so I can merge it?
+## 8. Decisions (updated)
+Approved by the owner:
+1. **Sign-in:** Google sign-in, owner only for now; more designers can be added later.
+2. **Visitors:** anyone can browse features and solutions you mark Public, read-only. The dashboard and to-dos are only visible to you after sign-in.
+3. **Sharing:** per-feature Public/Private switch (default Private); solutions inherit it. Flagged risk: public data is readable by anyone, so only mark a feature Public after checking it contains nothing employer-confidential.
+4. **Seed data:** kept out of the repo (gitignored `seed-private/`).
+5. **Repo:** public. Never commit employer-confidential content.
+6. **Hosting:** GitHub Pages.
+7. **Phase A:** approved to start once Node.js is installed.
+
+8. **Demo mode:** a "Try the demo" button signs visitors in anonymously (Firebase Anonymous Auth). Each gets a private sandbox workspace, isolated from the owner and from other testers. Demo accounts cannot make anything public (enforced in the rules). No shared password exists.
+
+9. **Notes follow their solution's visibility** (public only when the feature is public). They carry a `visibility` field, kept in sync when a feature is made public/private or a solution is moved.
+10. **Attachments** (images, PDF, Word) are stored free inside Firestore, under their note: `workspaces/{owner}/notes/{note}/files/{file}`, as data URLs. Images are shrunk in the browser (max 1600px, under 700 KB) and keep a small thumbnail on the note; PDF/Word files must be under 700 KB (a Firestore document holds about 1 MB). Larger files use the note's link field. Files follow their note's visibility via the rules; demo accounts cannot store files. No Firebase Storage, SharePoint or billing needed. If limits become a problem, the attachment layer (`lib/files.ts`) is the only place to swap for Storage or SharePoint (Microsoft Graph).
+11. **Archive instead of delete.** Features and solutions are archived first (hidden, forced private, restorable). Permanent delete exists only on the Archive page and removes solutions, notes, files; to-dos are kept and unlinked.
+
+Still needed from the owner:
+- Node.js installed on this Mac.
+- Earlier Claude Home Warranty material (paste or folder) for the Phase B seed merge.
